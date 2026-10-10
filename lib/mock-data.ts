@@ -4,11 +4,13 @@ import type {
   AntenatalEnrollment,
   Appointment,
   Bed,
+  BedOccupancy,
   BedStatus,
   Claim,
   Clinic,
   ClinicalTask,
   ConsumableRequest,
+  DashboardSummary,
   DischargeType,
   Encounter,
   FluidEntry,
@@ -773,7 +775,7 @@ export function allBeds(): Bed[] {
   return wards.flatMap((w) => w.beds);
 }
 
-export function bedOccupancy() {
+export function bedOccupancy(): BedOccupancy {
   const beds = allBeds();
   const occupied = beds.filter((b) => b.status === "Occupied").length;
   const available = beds.filter((b) => b.status === "Available").length;
@@ -2261,7 +2263,7 @@ export const referrals: Referral[] = [
 
 /* ------------------------------------------------------------ derived stats */
 
-export function dashboardCounts() {
+export function dashboardCounts(): DashboardSummary {
   const today = appointments.filter((a) => a.start.startsWith(TODAY));
   return {
     appointmentsToday: today.length,

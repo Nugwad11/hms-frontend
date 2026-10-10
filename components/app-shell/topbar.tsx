@@ -1,25 +1,58 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { StatusDot } from "@/components/ui/badge";
 import { Bell, Menu } from "@/components/ui/icons";
 import type { AppAlert } from "@/lib/alerts";
+import { logout } from "@/lib/api";
+import type { SessionUser } from "@/lib/session-types";
 import { PatientSearch, type PatientRef } from "./patient-search";
 
+/** Up to two uppercase initials for the account avatar. */
+function initialsOf(user: SessionUser): string {
+  const first = user.firstName?.[0] ?? "";
+  const last = user.lastName?.[0] ?? "";
+  const initials = `${first}${last}`.toUpperCase();
+  return initials || user.email.slice(0, 2).toUpperCase();
+}
+
+/** The role/subtitle to show under the user's name. */
+function roleOf(user: SessionUser): string {
+  return user.title ?? user.speciality ?? "Staff";
+}
+
 export function Topbar({
+  user,
   patients,
   alerts,
   facilityDate,
   onOpenNav,
 }: {
+  user: SessionUser;
   patients: PatientRef[];
   alerts: AppAlert[];
   facilityDate: string;
   onOpenNav: () => void;
 }) {
+  const router = useRouter();
   const [openPanel, setOpenPanel] = useState<"alerts" | "user" | null>(null);
+  const [signingOut, setSigningOut] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
+
+  async function handleSignOut() {
+    setOpenPanel(null);
+    setSigningOut(true);
+    try {
+      await logout();
+    } catch {
+      // A failed sign-out still clears local state; the user leaves regardless.
+    }
+    // Full navigation so the server layout re-reads the cleared cookies.
+    router.replace("/login");
+    router.refresh();
+  }
 
   useEffect(() => {
     function onPointerDown(event: MouseEvent) {
@@ -128,26 +161,26 @@ export function Topbar({
               aria-hidden="true"
               className="grid size-7 place-items-center rounded-full bg-brand-600 text-[0.6875rem] font-semibold text-canvas"
             >
-              AO
+              {initialsOf(user)}
             </span>
             <span className="hidden text-left sm:block">
               <span className="block text-[0.75rem] font-medium leading-tight text-ink">
-                Dr. A. Okonkwo
+                {user.displayName}
               </span>
-              <span className="block text-[0.625rem] leading-tight text-ink-faint">GOPD</span>
+              <span className="block text-[0.625rem] leading-tight text-ink-faint">
+                {roleOf(user)}
+              </span>
             </span>
           </button>
 
           {openPanel === "user" && (
             <div className="absolute right-0 top-[calc(100%+0.5rem)] z-50 w-56 overflow-hidden rounded-xl border border-line bg-canvas shadow-[0_12px_32px_-12px_rgba(12,20,22,0.18)]">
               <div className="border-b border-line px-4 py-3">
-                <p className="text-[0.8125rem] font-medium text-ink">Dr. A. Okonkwo</p>
-                <p className="truncate text-[0.75rem] text-ink-faint">
-                  a.okonkwo@meridian.example
-                </p>
+                <p className="text-[0.8125rem] font-medium text-ink">{user.displayName}</p>
+                <p className="truncate text-[0.75rem] text-ink-faint">{user.email}</p>
               </div>
               <ul className="py-1 text-[0.8125rem]">
-                {["My profile", "Switch facility", "Preferences", "Sign out"].map((item) => (
+                {["My profile", "Switch facility", "Preferences"].map((item) => (
                   <li key={item}>
                     <button
                       type="button"
@@ -158,6 +191,16 @@ export function Topbar({
                     </button>
                   </li>
                 ))}
+                <li className="mt-1 border-t border-line pt-1">
+                  <button
+                    type="button"
+                    onClick={handleSignOut}
+                    disabled={signingOut}
+                    className="w-full px-4 py-2 text-left text-ink-soft hover:bg-canvas-alt hover:text-ink disabled:text-ink-faint"
+                  >
+                    {signingOut ? "Signing out…" : "Sign out"}
+                  </button>
+                </li>
               </ul>
             </div>
           )}

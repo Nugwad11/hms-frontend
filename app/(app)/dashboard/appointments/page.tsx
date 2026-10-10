@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { StatusBadge } from "@/components/ui/badge";
 import { buttonClasses } from "@/components/ui/button";
 import { Plus } from "@/components/ui/icons";
@@ -8,8 +9,31 @@ import { PatientLink } from "@/components/dashboard/patient-cell";
 import { Meter } from "@/components/dashboard/queue";
 import { EmptyState, Panel, PanelHeader, Td, Th, Tabs } from "@/components/ui/panel";
 import { formatDate, formatDateTime, formatTime } from "@/lib/format";
-import { TODAY, appointments, clinics, getPatient, resources } from "@/lib/mock-data";
+import { serverApiFetch } from "@/lib/api-server";
+import { getAppointments, getLossFollowUps } from "@/lib/appointments";
+import { TODAY, appointments as mockAppointments, clinics, getPatient, resources } from "@/lib/mock-data";
 import { WeekCalendar } from "./week-calendar";
+
+async function createAppointmentAction(formData: FormData) {
+  "use server";
+
+  const payload = {
+    patientEmrId: String(formData.get("patientEmrId") ?? ""),
+    department: String(formData.get("department") ?? ""),
+    appointmentType: String(formData.get("appointmentType") ?? "Follow up visit"),
+    state: String(formData.get("state") ?? "Confirmed"),
+    startsAt: String(formData.get("startsAt") ?? new Date().toISOString()),
+    durationMinutes: Number(formData.get("durationMinutes") ?? 20),
+    walkIn: String(formData.get("walkIn") ?? "false") === "on",
+  };
+
+  await serverApiFetch("/appointments", {
+    method: "POST",
+    body: payload,
+  });
+
+  redirect("/dashboard/appointments?tab=clinic");
+}
 
 /**
  * Appointment Scheduling.
@@ -25,16 +49,18 @@ export const metadata: Metadata = {
 export default async function AppointmentsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ tab?: string; state?: string }>;
+  searchParams: Promise<{ tab?: string; state?: string; new?: string }>;
 }) {
-  const { tab, state } = await searchParams;
+  const { tab, state, new: showNew } = await searchParams;
   const activeTab = tab ?? "calendar";
+  const appointments = await getAppointments();
+  const lost = await getLossFollowUps();
 
   const today = appointments.filter((a) => a.start.startsWith(TODAY));
   const upcoming = appointments
     .filter((a) => a.start >= `${TODAY}T00:00`)
     .sort((a, b) => a.start.localeCompare(b.start));
-  const lost = appointments
+  const lossFollowUps = lost
     .filter((a) => a.state === "Missed")
     .sort((a, b) => b.start.localeCompare(a.start));
 
@@ -46,7 +72,7 @@ export default async function AppointmentsPage({
     {
       label: "Loss follow-ups",
       href: "/dashboard/appointments?tab=loss-follow-ups",
-      count: lost.length,
+      count: lossFollowUps.length,
     },
   ];
 
@@ -80,6 +106,88 @@ export default async function AppointmentsPage({
 
       <Tabs items={tabs} active={`/dashboard/appointments${activeTab === "calendar" ? "" : `?tab=${activeTab}`}`} />
 
+      {showNew === "1" && (
+        <Panel>
+          <PanelHeader
+            title="New appointment"
+            description="Create a booking for a patient and keep the schedule aligned with the clinic day."
+          />
+          <form action={createAppointmentAction} className="grid gap-4 md:grid-cols-2">
+            <label className="space-y-2 text-sm text-ink-soft">
+              <span>Patient EMR ID</span>
+              <input
+                name="patientEmrId"
+                defaultValue="EMR/16/05/0002"
+                className="w-full rounded-md border border-line bg-canvas px-3 py-2 text-ink"
+                required
+              />
+            </label>
+            <label className="space-y-2 text-sm text-ink-soft">
+              <span>Department</span>
+              <input
+                name="department"
+                defaultValue="GOPD"
+                className="w-full rounded-md border border-line bg-canvas px-3 py-2 text-ink"
+              />
+            </label>
+            <label className="space-y-2 text-sm text-ink-soft">
+              <span>Appointment type</span>
+              <select
+                name="appointmentType"
+                defaultValue="Follow up visit"
+                className="w-full rounded-md border border-line bg-canvas px-3 py-2 text-ink"
+              >
+                <option>Regular visit</option>
+                <option>Follow up visit</option>
+                <option>Investigation review</option>
+              </select>
+            </label>
+            <label className="space-y-2 text-sm text-ink-soft">
+              <span>State</span>
+              <select
+                name="state"
+                defaultValue="Confirmed"
+                className="w-full rounded-md border border-line bg-canvas px-3 py-2 text-ink"
+              >
+                <option>Confirmed</option>
+                <option>Unconfirmed</option>
+                <option>Missed</option>
+              </select>
+            </label>
+            <label className="space-y-2 text-sm text-ink-soft">
+              <span>Starts at</span>
+              <input
+                name="startsAt"
+                type="datetime-local"
+                defaultValue="2016-05-04T10:00"
+                className="w-full rounded-md border border-line bg-canvas px-3 py-2 text-ink"
+                required
+              />
+            </label>
+            <label className="space-y-2 text-sm text-ink-soft">
+              <span>Duration (minutes)</span>
+              <input
+                name="durationMinutes"
+                type="number"
+                min={5}
+                max={480}
+                defaultValue={20}
+                className="w-full rounded-md border border-line bg-canvas px-3 py-2 text-ink"
+              />
+            </label>
+            <label className="flex items-center gap-2 text-sm text-ink-soft md:col-span-2">
+              <input name="walkIn" type="checkbox" />
+              Walk-in patient
+            </label>
+            <div className="md:col-span-2 flex justify-end">
+              <button type="submit" className={buttonClasses("primary", "sm")}>
+                Save appointment
+              </button>
+            </div>
+          </form>
+        </Panel>
+      )}
+
       {activeTab === "calendar" && <CalendarView appointments={appointments} />}
 
       {activeTab === "clinic" && <ClinicView state={state} />}
@@ -88,14 +196,14 @@ export default async function AppointmentsPage({
 
       {activeTab === "resources" && <ResourcesView />}
 
-      {activeTab === "loss-follow-ups" && <LossFollowUpsView lost={lost} />}
+      {activeTab === "loss-follow-ups" && <LossFollowUpsView lost={lossFollowUps} />}
     </div>
   );
 }
 
 /* ---------------------------------------------------------------- calendar */
 
-function CalendarView({ appointments: all }: { appointments: typeof appointments }) {
+function CalendarView({ appointments: all }: { appointments: typeof mockAppointments }) {
   // Seven days from today, matching the fixed placeholder dataset.
   const days = Array.from({ length: 7 }, (_, index) => {
     const date = new Date(`${TODAY}T00:00:00Z`);
@@ -135,7 +243,7 @@ function CalendarView({ appointments: all }: { appointments: typeof appointments
 /* ------------------------------------------------------------------ clinic */
 
 function ClinicView({ state }: { state?: string }) {
-  const rows = appointments
+  const rows = mockAppointments
     .filter((a) => a.start.startsWith(TODAY))
     .filter((a) => (state ? a.state === state : true))
     .sort((a, b) => a.start.localeCompare(b.start));
@@ -243,13 +351,13 @@ function ClinicView({ state }: { state?: string }) {
 
 function PersonalView() {
   const clinicians = Array.from(
-    new Set(appointments.map((a) => a.clinician)),
+    new Set(mockAppointments.map((a) => a.clinician)),
   ).sort();
 
   return (
     <div className="space-y-6">
       {clinicians.map((clinician) => {
-        const rows = appointments
+        const rows = mockAppointments
           .filter((a) => a.clinician === clinician)
           .sort((a, b) => a.start.localeCompare(b.start));
         const next = rows.find((a) => a.start >= `${TODAY}T00:00`);
@@ -372,7 +480,7 @@ function ResourcesView() {
 
 /* -------------------------------------------------------- loss follow-ups */
 
-function LossFollowUpsView({ lost }: { lost: typeof appointments }) {
+function LossFollowUpsView({ lost }: { lost: typeof mockAppointments }) {
   if (lost.length === 0) {
     return (
       <Panel>

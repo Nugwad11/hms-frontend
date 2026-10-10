@@ -2,9 +2,8 @@ import type { Metadata } from "next";
 import { buttonClasses } from "@/components/ui/button";
 import { Panel, PanelHeader, Td, Th } from "@/components/ui/panel";
 import { Meter } from "@/components/dashboard/queue";
-import { formatDateTime } from "@/lib/format";
-import { TODAY, physiotherapySessions } from "@/lib/mock-data";
-import { daysBetween } from "@/lib/format";
+import { daysBetween, formatDateTime } from "@/lib/format";
+import { getPhysiotherapySessions } from "@/lib/physiotherapy";
 
 /**
  * Physiotherapy.
@@ -17,12 +16,13 @@ export const metadata: Metadata = {
 };
 
 export default async function PhysiotherapyPage() {
-  const active = physiotherapySessions.filter((s) => s.bookedAt >= `${TODAY}T00:00`);
-  const past = physiotherapySessions.filter((s) => s.bookedAt < `${TODAY}T00:00`);
-  const totalRemaining = physiotherapySessions.reduce(
-    (sum, s) => sum + s.sessionsAvailable,
-    0,
-  );
+  const sessions = await getPhysiotherapySessions();
+  const today = new Date().toISOString().slice(0, 10);
+  const todayStart = new Date(`${today}T00:00:00.000Z`).getTime();
+
+  const active = sessions.filter((s) => new Date(s.bookedAt).getTime() >= todayStart);
+  const past = sessions.filter((s) => new Date(s.bookedAt).getTime() < todayStart);
+  const totalRemaining = sessions.reduce((sum, s) => sum + s.sessionsAvailable, 0);
 
   return (
     <div className="mx-auto max-w-[100rem] space-y-8">
@@ -139,7 +139,10 @@ export default async function PhysiotherapyPage() {
                     {formatDateTime(session.bookedAt)}
                   </Td>
                   <Td align="right" className="tabular-nums text-ink-faint">
-                    {daysBetween(session.bookedAt.slice(0, 10), TODAY)}
+                    {daysBetween(
+                      new Date(session.bookedAt).toISOString().slice(0, 10),
+                      today,
+                    )}
                   </Td>
                   <Td align="right" className="tabular-nums text-ink">
                     {session.sessionsAvailable}
@@ -153,7 +156,7 @@ export default async function PhysiotherapyPage() {
       </Panel>
 
       <p className="text-[0.8125rem] text-ink-faint">
-        {totalRemaining} sessions remain across {physiotherapySessions.length} registrations.
+        {totalRemaining} sessions remain across {sessions.length} registrations.
       </p>
     </div>
   );

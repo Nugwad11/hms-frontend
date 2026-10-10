@@ -8,8 +8,8 @@ import { PatientLink } from "@/components/dashboard/patient-cell";
 import { PipelineStrip } from "@/components/dashboard/queue";
 import { EmptyState, Panel, PanelHeader, Tabs, Td, Th } from "@/components/ui/panel";
 import { formatDateTime } from "@/lib/format";
-import { labRequests } from "@/lib/mock-data";
-import type { LabState } from "@/lib/types";
+import { getLabRequests } from "@/lib/lab";
+import type { LabRequest, LabState } from "@/lib/types";
 
 /**
  * Laboratory.
@@ -17,6 +17,10 @@ import type { LabState } from "@/lib/types";
  * The pipeline is New request → take specimen → receive (or reject) → fill
  * result → approve. Specimen taken is compulsory, so a request still sitting at
  * New request is the first thing that needs a hand.
+ *
+ * The worklist is `GET /api/v1/lab-requests`, live from the backend; the tabs
+ * below filter that list client-side, so the tab counts and the pipeline strip
+ * cannot disagree with the rows each tab renders.
  */
 export const metadata: Metadata = {
   title: "Laboratory",
@@ -30,6 +34,7 @@ export default async function LabPage({
   const { tab } = await searchParams;
   const active = tab ?? "pipeline";
 
+  const labRequests = await getLabRequests();
   const byState = (state: LabState) => labRequests.filter((l) => l.state === state);
   const openWork = labRequests.filter((l) =>
     ["Open Request", "Specimen taken", "Received", "Awaiting approval", "Rejected"].includes(
@@ -176,7 +181,7 @@ function RequestTable({
 }: {
   title: string;
   description: string;
-  rows: typeof labRequests;
+  rows: LabRequest[];
   action: string;
   showResult?: boolean;
 }) {

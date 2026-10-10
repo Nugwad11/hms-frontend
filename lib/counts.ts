@@ -1,37 +1,28 @@
-import {
-  appointments,
-  clinicalTasks,
-  dashboardCounts,
-  imagingRequests,
-  labRequests,
-  prescriptions,
-} from "./mock-data";
+import { serverApiFetch } from "./api-server";
+import type { DashboardSummary } from "./types";
 
 /**
- * Queue depths for the sidebar, keyed by route.
+ * Dashboard counts — the sidebar badges and the KPI object.
  *
- * Computed on the server so the numbers reflect the data rather than a
- * hardcoded figure that drifts out of date.
+ * Both are projections of one backend read (`computeSummary`), so the sidebar
+ * depth for a queue and the dashboard tile for the same queue cannot disagree.
+ * The numbers are part of the chrome, so they are fetched on the server and
+ * rendered into the first paint rather than filled in by a client round trip.
+ *
+ * `getNavCounts` returns only the eight routes §8.7 defines a badge for; the
+ * other seven module routes are deliberately absent, and the sidebar treats a
+ * missing key as "no badge".
  */
-export function getNavCounts(): Record<string, number> {
-  const c = dashboardCounts();
-  return {
-    "/dashboard/appointments": appointments.filter((a) => a.start.startsWith("2016-05-04")).length,
-    "/dashboard/encounters": c.awaitingCharting,
-    "/dashboard/inpatients": c.inbound,
-    "/dashboard/clinical-tasks": c.tasksOverdue,
-    "/dashboard/lab":
-      labRequests.filter(
-        (l) => l.state === "Open Request" || l.state === "Awaiting approval" || l.state === "Rejected",
-      ).length,
-    "/dashboard/imaging":
-      imagingRequests.filter((i) => i.state === "Open request" || i.state === "Awaiting").length,
-    "/dashboard/pharmacy": prescriptions.filter((p) => p.state === "Open").length,
-    "/dashboard/billing": c.unbilledCount + c.claimsDraft,
-  };
-}
 
+/** Sidebar queue depths, keyed by route. */
 export type NavCounts = Record<string, number>;
 
-/** Convenience re-export so server components import from one place. */
-export { dashboardCounts, clinicalTasks };
+/** `GET /api/v1/dashboard/nav-counts` — the eight sidebar badges. */
+export function getNavCounts(): Promise<NavCounts> {
+  return serverApiFetch<NavCounts>("/dashboard/nav-counts");
+}
+
+/** `GET /api/v1/dashboard/summary` — the 23-key KPI object. */
+export function getDashboardSummary(): Promise<DashboardSummary> {
+  return serverApiFetch<DashboardSummary>("/dashboard/summary");
+}

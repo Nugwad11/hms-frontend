@@ -6,6 +6,15 @@ export const metadata: Metadata = {
   description: "Sign in to your Meridian hospital workspace.",
 };
 
-export default function LoginPage() {
-  return <LoginForm />;
+export default async function LoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ next?: string | string[] }>;
+}) {
+  // `next` is set by `proxy.ts` when an anonymous visitor hits a protected deep
+  // link, so a successful sign-in returns them to where they were headed.
+  const params = await searchParams;
+  const next = typeof params.next === "string" ? params.next : undefined;
+
+  return <LoginForm next={next} />;
 }

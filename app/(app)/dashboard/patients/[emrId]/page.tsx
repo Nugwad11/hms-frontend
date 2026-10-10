@@ -5,8 +5,10 @@ import { StatusBadge } from "@/components/ui/badge";
 import { buttonClasses } from "@/components/ui/button";
 import { Print } from "@/components/ui/icons";
 import { PatientProfile } from "./profile";
-import { getPatient, TODAY } from "@/lib/mock-data";
+import { getPatient } from "@/lib/patients";
 import { ageFrom } from "@/lib/format";
+
+const TODAY = new Date().toISOString().slice(0, 10);
 
 export async function generateMetadata({
   params,
@@ -14,7 +16,7 @@ export async function generateMetadata({
   params: Promise<{ emrId: string }>;
 }): Promise<Metadata> {
   const { emrId } = await params;
-  const patient = getPatient(decodeURIComponent(emrId));
+  const patient = await getPatient(decodeURIComponent(emrId));
   if (!patient) return { title: "Patient not found" };
   return { title: `${patient.firstName} ${patient.lastName} · ${patient.emrId}` };
 }
@@ -34,7 +36,7 @@ export default async function PatientProfilePage({
   const { tab } = await searchParams;
 
   const decoded = decodeURIComponent(emrId);
-  const patient = getPatient(decoded);
+  const patient = await getPatient(decoded);
   if (!patient) notFound();
 
   const base = `/dashboard/patients/${encodeURIComponent(decoded)}`;

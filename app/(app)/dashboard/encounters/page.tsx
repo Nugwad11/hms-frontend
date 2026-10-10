@@ -7,7 +7,7 @@ import { PatientLink } from "@/components/dashboard/patient-cell";
 import { EmptyState, Panel, PanelHeader, Td, Th } from "@/components/ui/panel";
 import { CLERKING_STEPS } from "@/lib/types";
 import { formatDateTime, formatTime } from "@/lib/format";
-import { encounters } from "@/lib/mock-data";
+import { getEncounters } from "@/lib/encounters";
 
 /**
  * Medical Encounters.
@@ -26,6 +26,8 @@ export default async function EncountersPage({
   searchParams: Promise<{ state?: string }>;
 }) {
   const { state } = await searchParams;
+
+  const encounters = await getEncounters();
 
   const states = ["Scheduled", "Checked in", "In progress", "Completed", "Cancelled"] as const;
   const rows = encounters
@@ -117,13 +119,13 @@ export default async function EncountersPage({
                       />
                     </Td>
                     <Td className="text-ink-soft">
-                      <span className="block">{encounter.clinic}</span>
+                      <span className="block">{encounter.clinic ?? "—"}</span>
                       <span className="block text-[0.75rem] text-ink-faint">
                         {encounter.type}
                       </span>
                     </Td>
                     <Td className="whitespace-nowrap text-ink-soft">
-                      {encounter.clinician}
+                      {encounter.clinician ?? "—"}
                     </Td>
                     <Td className="min-w-[9rem]">
                       {encounter.signedOff ? (
@@ -215,7 +217,7 @@ export default async function EncountersPage({
                   emrId={encounter.patientEmrId}
                   name={encounter.patientName}
                 />
-                <span className="text-[0.8125rem] text-ink-soft">{encounter.clinician}</span>
+                <span className="text-[0.8125rem] text-ink-soft">{encounter.clinician ?? "—"}</span>
                 {encounter.concludedAt && (
                   <span className="text-[0.75rem] text-ink-faint">
                     concluded {formatTime(encounter.concludedAt)}

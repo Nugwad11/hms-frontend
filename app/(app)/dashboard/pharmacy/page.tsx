@@ -5,7 +5,8 @@ import { PageHeader, MetaPair } from "@/components/dashboard/page-header";
 import { PatientLink } from "@/components/dashboard/patient-cell";
 import { EmptyState, Panel, PanelHeader, Tabs, Td, Th } from "@/components/ui/panel";
 import { formatDate, formatDateTime, formatMoney } from "@/lib/format";
-import { drugBatches, prescriptions } from "@/lib/mock-data";
+import { getDrugBatches, getPrescriptions } from "@/lib/pharmacy";
+import type { Prescription } from "@/lib/types";
 
 /**
  * Pharmacy.
@@ -14,6 +15,8 @@ import { drugBatches, prescriptions } from "@/lib/mock-data";
  * dose and duration in days. Filling requires a batch with valid expiry and
  * stock above zero; completing is blocked while a bill is outstanding unless
  * the patient has a credit facility.
+ *
+ * Live backend data from `GET /api/v1/prescriptions` and `GET /api/v1/drugs/batches`.
  */
 export const metadata: Metadata = {
   title: "Pharmacy",
@@ -27,6 +30,11 @@ export default async function PharmacyPage({
   const { tab } = await searchParams;
   const active = tab ?? "open";
 
+  const [prescriptions, drugBatches] = await Promise.all([
+    getPrescriptions(),
+    getDrugBatches(),
+  ]);
+
   const byState = (state: string) => prescriptions.filter((p) => p.state === state);
   const open = byState("Open");
   const filled = byState("Filled");
@@ -38,6 +46,8 @@ export default async function PharmacyPage({
     { label: "Completed", href: "/dashboard/pharmacy?tab=completed", count: byState("Completed").length },
     { label: "Stock", href: "/dashboard/pharmacy?tab=stock" },
   ];
+
+  const todayStr = new Date().toISOString().slice(0, 10);
 
   return (
     <div className="mx-auto max-w-[100rem] space-y-8">
@@ -94,51 +104,55 @@ export default async function PharmacyPage({
               count={drugBatches.length}
               description="Batches are listed only while stock is above zero and the expiry date is still valid."
             />
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[44rem] border-collapse text-left text-[0.8125rem]">
-                <thead>
-                  <tr>
-                    <Th>Brand</Th>
-                    <Th>Batch</Th>
-                    <Th>Expiry</Th>
-                    <Th align="right">Stock</Th>
-                    <Th>Availability</Th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {drugBatches.map((batch) => {
-                    const expired = batch.expiry < "2016-05-04";
-                    return (
-                      <tr key={batch.id} className="hover:bg-canvas-alt/60">
-                        <Td className="font-medium text-ink">{batch.brand}</Td>
-                        <Td className="font-mono text-[0.75rem] text-ink-soft">
-                          {batch.batchNo}
-                        </Td>
-                        <Td className="whitespace-nowrap text-ink-soft">
-                          {formatDate(batch.expiry)}
-                        </Td>
-                        <Td align="right" className="tabular-nums text-ink">
-                          {batch.stock} {batch.unit}
-                        </Td>
-                        <Td>
-                          {expired || batch.stock === 0 ? (
-                            <StatusBadge status="Rejected">
-                              {expired ? "Expired" : "Out of stock"}
-                            </StatusBadge>
-                          ) : batch.forceAvailable ? (
-                            <StatusBadge status="Awaiting approval">
-                              Force availability
-                            </StatusBadge>
-                          ) : (
-                            <StatusBadge status="Approved">In stock</StatusBadge>
-                          )}
-                        </Td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+            {drugBatches.length === 0 ? (
+              <EmptyState title="No batches available" />
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[44rem] border-collapse text-left text-[0.8125rem]">
+                  <thead>
+                    <tr>
+                      <Th>Brand</Th>
+                      <Th>Batch</Th>
+                      <Th>Expiry</Th>
+                      <Th align="right">Stock</Th>
+                      <Th>Availability</Th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {drugBatches.map((batch) => {
+                      const expired = batch.expiry < todayStr;
+                      return (
+                        <tr key={batch.id} className="hover:bg-canvas-alt/60">
+                          <Td className="font-medium text-ink">{batch.brand}</Td>
+                          <Td className="font-mono text-[0.75rem] text-ink-soft">
+                            {batch.batchNo}
+                          </Td>
+                          <Td className="whitespace-nowrap text-ink-soft">
+                            {formatDate(batch.expiry)}
+                          </Td>
+                          <Td align="right" className="tabular-nums text-ink">
+                            {batch.stock} {batch.unit}
+                          </Td>
+                          <Td>
+                            {expired || batch.stock === 0 ? (
+                              <StatusBadge status="Rejected">
+                                {expired ? "Expired" : "Out of stock"}
+                              </StatusBadge>
+                            ) : batch.forceAvailable ? (
+                              <StatusBadge status="Awaiting approval">
+                                Force availability
+                              </StatusBadge>
+                            ) : (
+                              <StatusBadge status="Approved">In stock</StatusBadge>
+                            )}
+                          </Td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </Panel>
         </div>
       )}
@@ -170,67 +184,75 @@ export default async function PharmacyPage({
               count={drugBatches.length}
               description="Expiry and stock determine whether a batch can be listed for dispensing."
             />
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[44rem] border-collapse text-left text-[0.8125rem]">
-                <thead>
-                  <tr>
-                    <Th>Brand</Th>
-                    <Th>Batch</Th>
-                    <Th>Expiry</Th>
-                    <Th align="right">Stock</Th>
-                    <Th>Status</Th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {drugBatches.map((batch) => {
-                    const expired = batch.expiry < "2016-05-04";
-                    return (
-                      <tr key={batch.id}>
-                        <Td className="font-medium text-ink">{batch.brand}</Td>
-                        <Td className="font-mono text-[0.75rem] text-ink-soft">
-                          {batch.batchNo}
-                        </Td>
-                        <Td className="whitespace-nowrap text-ink-soft">
-                          {formatDate(batch.expiry)}
-                        </Td>
-                        <Td align="right" className="tabular-nums text-ink">
-                          {batch.stock} {batch.unit}
-                        </Td>
-                        <Td>
-                          <StatusBadge
-                            status={
-                              expired ? "Rejected" : batch.stock === 0 ? "Cancelled" : "Approved"
-                            }
-                          >
-                            {expired ? "Expired" : batch.stock === 0 ? "Out of stock" : "In stock"}
-                          </StatusBadge>
-                        </Td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+            {drugBatches.length === 0 ? (
+              <EmptyState title="No batch data found" />
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[44rem] border-collapse text-left text-[0.8125rem]">
+                  <thead>
+                    <tr>
+                      <Th>Brand</Th>
+                      <Th>Batch</Th>
+                      <Th>Expiry</Th>
+                      <Th align="right">Stock</Th>
+                      <Th>Status</Th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {drugBatches.map((batch) => {
+                      const expired = batch.expiry < todayStr;
+                      return (
+                        <tr key={batch.id}>
+                          <Td className="font-medium text-ink">{batch.brand}</Td>
+                          <Td className="font-mono text-[0.75rem] text-ink-soft">
+                            {batch.batchNo}
+                          </Td>
+                          <Td className="whitespace-nowrap text-ink-soft">
+                            {formatDate(batch.expiry)}
+                          </Td>
+                          <Td align="right" className="tabular-nums text-ink">
+                            {batch.stock} {batch.unit}
+                          </Td>
+                          <Td>
+                            <StatusBadge
+                              status={
+                                expired ? "Rejected" : batch.stock === 0 ? "Cancelled" : "Approved"
+                              }
+                            >
+                              {expired ? "Expired" : batch.stock === 0 ? "Out of stock" : "In stock"}
+                            </StatusBadge>
+                          </Td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </Panel>
 
           <Panel>
             <PanelHeader title="Substitutions" description="Brands replaced and the reason given." />
-            <ul className="divide-y divide-line">
-              {prescriptions
-                .filter((p) => p.substitution)
-                .map((prescription) => (
-                  <li key={prescription.id} className="px-5 py-3.5">
-                    <p className="text-[0.8125rem] text-ink">
-                      {prescription.substitution!.from} → {prescription.substitution!.to}
-                    </p>
-                    <p className="mt-0.5 text-[0.75rem] text-ink-faint">
-                      {prescription.substitution!.reason} ·{" "}
-                      {formatDateTime(prescription.substitution!.at)} ·{" "}
-                      {prescription.patientName}
-                    </p>
-                  </li>
-                ))}
-            </ul>
+            {prescriptions.filter((p) => p.substitution).length === 0 ? (
+              <EmptyState title="No substitutions recorded" />
+            ) : (
+              <ul className="divide-y divide-line">
+                {prescriptions
+                  .filter((p) => p.substitution)
+                  .map((prescription) => (
+                    <li key={prescription.id} className="px-5 py-3.5">
+                      <p className="text-[0.8125rem] text-ink">
+                        {prescription.substitution!.from} → {prescription.substitution!.to}
+                      </p>
+                      <p className="mt-0.5 text-[0.75rem] text-ink-faint">
+                        {prescription.substitution!.reason} ·{" "}
+                        {formatDateTime(prescription.substitution!.at)} ·{" "}
+                        {prescription.patientName}
+                      </p>
+                    </li>
+                  ))}
+              </ul>
+            )}
           </Panel>
         </div>
       )}
@@ -247,7 +269,7 @@ function PrescriptionList({
 }: {
   title: string;
   description: string;
-  rows: typeof prescriptions;
+  rows: Prescription[];
   action: string;
   showFormulary?: boolean;
 }) {
@@ -339,7 +361,7 @@ function PrescriptionList({
                 </table>
               </div>
 
-              {(showFormulary || prescription.cost || prescription.substitution) && (
+              {(showFormulary || prescription.cost !== undefined || prescription.substitution) && (
                 <p className="mt-2.5 text-[0.75rem] text-ink-faint">
                   {prescription.cost !== undefined && <>Cost {formatMoney(prescription.cost)}. </>}
                   {prescription.substitution &&

@@ -6,13 +6,7 @@ import { PageHeader, MetaPair } from "@/components/dashboard/page-header";
 import { PatientLink } from "@/components/dashboard/patient-cell";
 import { EmptyState, Panel, PanelHeader, Tabs, Td, Th } from "@/components/ui/panel";
 import { formatDateTime } from "@/lib/format";
-import {
-  TODAY,
-  bedOccupancy,
-  clinicalTasks,
-  inboundPatients,
-  wards,
-} from "@/lib/mock-data";
+import { getAdmissions, getVitalReadings, getWards } from "@/lib/inpatients";
 
 /**
  * Inpatient Care.
@@ -32,8 +26,28 @@ export default async function InpatientsPage({
 }) {
   const { tab } = await searchParams;
   const active = tab ?? "board";
-  const stats = bedOccupancy();
-  const overdueTasks = clinicalTasks.filter((t) => t.status === "Overdue").length;
+  const [wards, admissions, vitalReadings] = await Promise.all([
+    getWards(),
+    getAdmissions(),
+    getVitalReadings(),
+  ]);
+
+  const allBeds = wards.flatMap((ward) => ward.beds);
+  const occupied = allBeds.filter((bed) => bed.status === "Occupied").length;
+  const available = allBeds.filter((bed) => bed.status === "Available").length;
+  const cleaning = allBeds.filter((bed) => bed.status === "Cleaning").length;
+  const reserved = allBeds.filter((bed) => bed.status === "Reserved").length;
+  const stats = {
+    total: allBeds.length,
+    occupied,
+    available,
+    cleaning,
+    reserved,
+    percentOccupied: allBeds.length === 0 ? 0 : Math.round((occupied / allBeds.length) * 100),
+  };
+
+  const inboundPatients = admissions.filter((admission) => admission.inbound);
+  const overdueTasks = 0;
 
   const tabs = [
     { label: "Bed board", href: "/dashboard/inpatients" },
@@ -87,7 +101,7 @@ export default async function InpatientsPage({
                 </span>
               }
             />
-            <BedBoard />
+            <BedBoard wards={wards} vitalReadings={vitalReadings} />
           </Panel>
         </div>
       )}
@@ -164,7 +178,7 @@ export default async function InpatientsPage({
               title="Highest observation risk"
               description="Occupied beds ranked by early warning score from the latest vitals."
             />
-            <HighestRiskBeds limit={6} />
+            <HighestRiskBeds wards={wards} vitalReadings={vitalReadings} limit={6} />
           </Panel>
 
           <Panel>
@@ -197,8 +211,7 @@ export default async function InpatientsPage({
               })}
             </ul>
             <p className="border-t border-line px-5 py-3 text-[0.75rem] text-ink-faint">
-              Facility date {TODAY}. Discharge options are normal discharge, refer to another
-              facility, or deceased.
+              Discharge options are normal discharge, refer to another facility, or deceased.
             </p>
           </Panel>
         </div>

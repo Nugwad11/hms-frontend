@@ -8,7 +8,8 @@ import {
   statusCell,
   textCell,
 } from "../module-list";
-import { medicalReports } from "@/lib/mock-data";
+import { getMedicalReports } from "@/lib/medical-reports";
+import type { MedicalReport } from "@/lib/types";
 
 /**
  * Medical Report module.
@@ -26,7 +27,15 @@ export default async function MedicalReportsPage({
 }: {
   searchParams: Promise<{ state?: string }>;
 }) {
-  const { state } = await searchParams;
+  const { state } = (await searchParams) ?? {};
+  let medicalReports: MedicalReport[] = [];
+
+  try {
+    medicalReports = await getMedicalReports();
+  } catch (err) {
+    console.error("Failed to load medical reports:", err);
+  }
+
   const rows = (state ? medicalReports.filter((r) => r.state === state) : medicalReports) as unknown as Array<
     Record<string, unknown>
   >;

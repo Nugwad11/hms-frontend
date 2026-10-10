@@ -5,7 +5,7 @@ import { PageHeader, MetaPair } from "@/components/dashboard/page-header";
 import { PatientLink } from "@/components/dashboard/patient-cell";
 import { EmptyState, Panel, PanelHeader, Tabs, Td, Th } from "@/components/ui/panel";
 import { formatDateTime } from "@/lib/format";
-import { consumableRequests } from "@/lib/mock-data";
+import { getConsumableRequests } from "@/lib/consumables";
 
 /**
  * Non-Drug Consumables.
@@ -24,6 +24,8 @@ export default async function ConsumablesPage({
 }) {
   const { tab } = await searchParams;
   const active = tab ?? "open";
+
+  const consumableRequests = await getConsumableRequests();
 
   const byState = (state: string) => consumableRequests.filter((c) => c.state === state);
   const states = ["Open", "Filled", "Completed", "Cancelled"] as const;

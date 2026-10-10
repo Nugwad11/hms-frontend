@@ -1,9 +1,8 @@
 import Link from "next/link";
 import { StatusBadge } from "@/components/ui/badge";
 import { ewsBand, ewsFrom } from "@/lib/ews";
-import { bedOccupancy, getPatient, wards } from "@/lib/mock-data";
 import { daysBetween, formatDate } from "@/lib/format";
-import { TODAY, vitalsFor } from "@/lib/mock-data";
+import type { Bed, VitalReading, Ward } from "@/lib/types";
 
 /**
  * Bed board.
@@ -12,8 +11,22 @@ import { TODAY, vitalsFor } from "@/lib/mock-data";
  * early warning score on each occupied bed is derived from the latest recorded
  * vitals rather than stored by hand.
  */
-export function BedBoard({ showEws = true }: { showEws?: boolean }) {
-  const stats = bedOccupancy();
+export function BedBoard({
+  wards,
+  vitalReadings,
+  showEws = true,
+}: {
+  wards: Ward[];
+  vitalReadings: VitalReading[];
+  showEws?: boolean;
+}) {
+  const bedStats = wards.flatMap((ward) => ward.beds);
+  const stats = {
+    occupied: bedStats.filter((bed) => bed.status === "Occupied").length,
+    available: bedStats.filter((bed) => bed.status === "Available").length,
+    cleaning: bedStats.filter((bed) => bed.status === "Cleaning").length,
+    reserved: bedStats.filter((bed) => bed.status === "Reserved").length,
+  };
 
   return (
     <div>
@@ -43,23 +56,24 @@ export function BedBoard({ showEws = true }: { showEws?: boolean }) {
           </h3>
           <ul className="grid grid-cols-1 gap-px bg-line sm:grid-cols-2 xl:grid-cols-3">
             {ward.beds.map((bed) => {
-              const patient = bed.patientEmrId ? getPatient(bed.patientEmrId) : undefined;
-              const latest = bed.patientEmrId ? vitalsFor(bed.patientEmrId)[0] : undefined;
+              const latest = bed.patientEmrId
+                ? vitalReadings
+                    .filter((v) => v.patientEmrId === bed.patientEmrId)
+                    .sort((a, b) => new Date(b.recordedAt).getTime() - new Date(a.recordedAt).getTime())[0]
+                : undefined;
               const ews = latest ? ewsFrom(latest) : undefined;
 
               return (
                 <li key={bed.id} className="bg-canvas">
-                  {bed.status === "Occupied" && patient ? (
+                  {bed.status === "Occupied" && bed.patientEmrId ? (
                     <Link
-                      href={`/dashboard/patients/${encodeURIComponent(bed.patientEmrId!)}?tab=vitals`}
+                      href={`/dashboard/patients/${encodeURIComponent(bed.patientEmrId)}?tab=vitals`}
                       className="block px-5 py-3.5 transition-colors hover:bg-canvas-alt"
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
                           <p className="flex items-center gap-2 text-[0.8125rem] font-medium text-ink">
-                            <span className="truncate">
-                              {patient.firstName} {patient.lastName}
-                            </span>
+                            <span className="truncate">{bed.patientEmrId}</span>
                           </p>
                           <p className="mt-0.5 font-mono text-[0.6875rem] text-ink-faint">
                             {bed.label} · {bed.patientEmrId}
@@ -69,11 +83,11 @@ export function BedBoard({ showEws = true }: { showEws?: boolean }) {
                           <StatusBadge status={ews.label}>{ews.score}</StatusBadge>
                         )}
                       </div>
-                      <p className="mt-2 text-[0.75rem] text-ink-soft">{bed.consultant}</p>
+                      <p className="mt-2 text-[0.75rem] text-ink-soft">{bed.consultant ?? "Consultant not assigned"}</p>
                       {bed.admittedAt && (
                         <p className="mt-0.5 text-[0.75rem] text-ink-faint">
                           Admitted {formatDate(bed.admittedAt)} ·{" "}
-                          {Math.max(0, daysBetween(bed.admittedAt.slice(0, 10), TODAY))} day(s)
+                          {Math.max(0, daysBetween(bed.admittedAt.slice(0, 10), new Date().toISOString().slice(0, 10)))} day(s)
                         </p>
                       )}
                     </Link>
@@ -105,17 +119,27 @@ export function BedBoard({ showEws = true }: { showEws?: boolean }) {
 }
 
 /** Highest-scoring occupied beds, used to prioritise the observation round. */
-export function HighestRiskBeds({ limit = 3 }: { limit?: number }) {
+export function HighestRiskBeds({
+  wards,
+  vitalReadings,
+  limit = 3,
+}: {
+  wards: Ward[];
+  vitalReadings: VitalReading[];
+  limit?: number;
+}) {
   const occupied = wards
     .flatMap((ward) => ward.beds)
     .filter((bed) => bed.status === "Occupied" && bed.patientEmrId);
 
   const scored = occupied
     .map((bed) => {
-      const latest = vitalsFor(bed.patientEmrId!)[0];
+      const latest = vitalReadings
+        .filter((reading) => reading.patientEmrId === bed.patientEmrId)
+        .sort((a, b) => new Date(b.recordedAt).getTime() - new Date(a.recordedAt).getTime())[0];
       return { bed, ews: latest ? ewsFrom(latest) : null };
     })
-    .filter((entry): entry is { bed: (typeof occupied)[number]; ews: NonNullable<ReturnType<typeof ewsBand>> } => entry.ews !== null)
+    .filter((entry): entry is { bed: Bed; ews: NonNullable<ReturnType<typeof ewsBand>> } => entry.ews !== null)
     .sort((a, b) => b.ews.score - a.ews.score)
     .slice(0, limit);
 
@@ -123,35 +147,32 @@ export function HighestRiskBeds({ limit = 3 }: { limit?: number }) {
 
   return (
     <ul className="divide-y divide-line">
-      {scored.map(({ bed, ews }) => {
-        const patient = getPatient(bed.patientEmrId!);
-        return (
-          <li key={bed.id}>
-            <Link
-              href={`/dashboard/patients/${encodeURIComponent(bed.patientEmrId!)}?tab=vitals`}
-              className="flex items-center gap-3 px-5 py-3 transition-colors hover:bg-canvas-alt"
+      {scored.map(({ bed, ews }) => (
+        <li key={bed.id}>
+          <Link
+            href={`/dashboard/patients/${encodeURIComponent(bed.patientEmrId!)}?tab=vitals`}
+            className="flex items-center gap-3 px-5 py-3 transition-colors hover:bg-canvas-alt"
+          >
+            <span
+              className={`grid size-9 shrink-0 place-items-center rounded-full text-[0.8125rem] font-semibold tabular-nums ${
+                ews.level >= 2
+                  ? "bg-danger-50 text-danger-700 ring-1 ring-inset ring-danger-200"
+                  : "bg-warn-50 text-warn-700 ring-1 ring-inset ring-warn-200"
+              }`}
             >
-              <span
-                className={`grid size-9 shrink-0 place-items-center rounded-full text-[0.8125rem] font-semibold tabular-nums ${
-                  ews.level >= 2
-                    ? "bg-danger-50 text-danger-700 ring-1 ring-inset ring-danger-200"
-                    : "bg-warn-50 text-warn-700 ring-1 ring-inset ring-warn-200"
-                }`}
-              >
-                {ews.score}
+              {ews.score}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-[0.8125rem] font-medium text-ink">
+                {bed.patientEmrId}
               </span>
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-[0.8125rem] font-medium text-ink">
-                  {patient ? `${patient.firstName} ${patient.lastName}` : bed.label}
-                </span>
-                <span className="block truncate text-[0.75rem] text-ink-faint">
-                  {bed.ward} · {bed.label} · {ews.label}
-                </span>
+              <span className="block truncate text-[0.75rem] text-ink-faint">
+                {bed.ward} · {bed.label} · {ews.label}
               </span>
-            </Link>
-          </li>
-        );
-      })}
+            </span>
+          </Link>
+        </li>
+      ))}
     </ul>
   );
 }

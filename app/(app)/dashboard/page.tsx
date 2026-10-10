@@ -11,20 +11,28 @@ import { Meter, PipelineStrip, QueueList } from "@/components/dashboard/queue";
 import {
   TODAY,
   appointments,
-  dashboardCounts,
   imagingRequests,
   labRequests,
   unbilledLines,
   wards,
 } from "@/lib/mock-data";
+import { getDashboardSummary } from "@/lib/counts";
 import { formatMoney, formatTime, formatNumber } from "@/lib/format";
 
 export const metadata: Metadata = {
   title: "Dashboard",
 };
 
-export default function DashboardPage() {
-  const c = dashboardCounts();
+/**
+ * The KPI tiles and the "Waiting for action" queue read the live
+ * `/dashboard/summary`. The list panels below — today's clinic, ward occupancy,
+ * the lab and imaging pipelines, and the unbilled table — still read the
+ * placeholder dataset; those are the per-module read migrations (Appendix C
+ * step 3) and the next slice. Until the clinical seed (Appendix B.4) lands they
+ * can only ever disagree, because the auth-only seed has no clinical rows.
+ */
+export default async function DashboardPage() {
+  const c = await getDashboardSummary();
   const today = appointments
     .filter((a) => a.start.startsWith(TODAY))
     .sort((a, b) => a.start.localeCompare(b.start));

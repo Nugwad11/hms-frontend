@@ -1,14 +1,41 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { StatusBadge } from "@/components/ui/badge";
 import { buttonClasses } from "@/components/ui/button";
 import { PatientCell } from "@/components/dashboard/patient-cell";
 import { PageHeader, MetaPair } from "@/components/dashboard/page-header";
 import { EmptyState, Panel, PanelHeader, Td, Th } from "@/components/ui/panel";
 import { ageFrom, formatDate, formatMoney, formatNumber } from "@/lib/format";
-import { TODAY, patients } from "@/lib/mock-data";
+import { serverApiFetch } from "@/lib/api-server";
+import { getPatients } from "@/lib/patients";
 import type { Patient } from "@/lib/types";
 import { PatientSearchForm } from "./search-form";
+
+async function createPatientAction(formData: FormData) {
+  "use server";
+
+  const payload = {
+    firstName: String(formData.get("firstName") ?? "").trim(),
+    lastName: String(formData.get("lastName") ?? "").trim(),
+    dateOfBirth: String(formData.get("dateOfBirth") ?? ""),
+    sex: String(formData.get("sex") ?? "Male"),
+    phone: String(formData.get("phone") ?? "").trim() || null,
+    email: String(formData.get("email") ?? "").trim() || null,
+    bloodGroup: String(formData.get("bloodGroup") ?? "").trim() || null,
+    billingProfile: String(formData.get("billingProfile") ?? "Private"),
+    insurer: String(formData.get("insurer") ?? "").trim() || null,
+    policyNumber: String(formData.get("policyNumber") ?? "").trim() || null,
+    creditLimit: Number(formData.get("creditLimit") ?? 0),
+  };
+
+  const patient = await serverApiFetch<Patient>("/patients", {
+    method: "POST",
+    body: payload,
+  });
+
+  redirect(`/dashboard/patients/${encodeURIComponent(patient.emrId)}`);
+}
 
 /**
  * Find and Create Module.
@@ -23,14 +50,12 @@ export const metadata: Metadata = {
 export default async function PatientsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string }>;
+  searchParams: Promise<{ q?: string; new?: string }>;
 }) {
-  const { q } = await searchParams;
+  const { q, new: showNew } = await searchParams;
   const query = (q ?? "").trim();
-
-  const matches = query
-    ? patients.filter((patient) => matchesQuery(patient, query))
-    : patients;
+  const patients = await getPatients();
+  const matches = query ? patients.filter((patient) => matchesQuery(patient, query)) : patients;
 
   return (
     <div className="mx-auto max-w-[100rem] space-y-8">
@@ -50,11 +75,80 @@ export default async function PatientsPage({
           </div>
         }
         actions={
-          <button type="button" className={buttonClasses("primary", "sm")}>
+          <Link href="/dashboard/patients?new=1" className={buttonClasses("primary", "sm")}>
             Create patient
-          </button>
+          </Link>
         }
       />
+
+      {showNew === "1" && (
+        <Panel>
+          <PanelHeader
+            title="New patient"
+            description="Register a patient in the hospital system and open the live EMR record immediately after saving."
+          />
+          <form action={createPatientAction} className="grid gap-4 md:grid-cols-2">
+            <label className="space-y-2 text-sm text-ink-soft">
+              <span>First name</span>
+              <input name="firstName" required className="w-full rounded-md border border-line bg-canvas px-3 py-2 text-ink" />
+            </label>
+            <label className="space-y-2 text-sm text-ink-soft">
+              <span>Last name</span>
+              <input name="lastName" required className="w-full rounded-md border border-line bg-canvas px-3 py-2 text-ink" />
+            </label>
+            <label className="space-y-2 text-sm text-ink-soft">
+              <span>Date of birth</span>
+              <input name="dateOfBirth" type="date" required className="w-full rounded-md border border-line bg-canvas px-3 py-2 text-ink" />
+            </label>
+            <label className="space-y-2 text-sm text-ink-soft">
+              <span>Sex</span>
+              <select name="sex" defaultValue="Male" className="w-full rounded-md border border-line bg-canvas px-3 py-2 text-ink">
+                <option>Male</option>
+                <option>Female</option>
+              </select>
+            </label>
+            <label className="space-y-2 text-sm text-ink-soft">
+              <span>Phone</span>
+              <input name="phone" className="w-full rounded-md border border-line bg-canvas px-3 py-2 text-ink" />
+            </label>
+            <label className="space-y-2 text-sm text-ink-soft">
+              <span>Email</span>
+              <input name="email" type="email" className="w-full rounded-md border border-line bg-canvas px-3 py-2 text-ink" />
+            </label>
+            <label className="space-y-2 text-sm text-ink-soft">
+              <span>Blood group</span>
+              <input name="bloodGroup" className="w-full rounded-md border border-line bg-canvas px-3 py-2 text-ink" />
+            </label>
+            <label className="space-y-2 text-sm text-ink-soft">
+              <span>Billing profile</span>
+              <select name="billingProfile" defaultValue="Private" className="w-full rounded-md border border-line bg-canvas px-3 py-2 text-ink">
+                <option>Private</option>
+                <option>Insurance</option>
+              </select>
+            </label>
+            <label className="space-y-2 text-sm text-ink-soft">
+              <span>Insurer</span>
+              <input name="insurer" className="w-full rounded-md border border-line bg-canvas px-3 py-2 text-ink" />
+            </label>
+            <label className="space-y-2 text-sm text-ink-soft">
+              <span>Policy number</span>
+              <input name="policyNumber" className="w-full rounded-md border border-line bg-canvas px-3 py-2 text-ink" />
+            </label>
+            <label className="space-y-2 text-sm text-ink-soft">
+              <span>Credit limit</span>
+              <input type="number" min={0} step={0.01} defaultValue={0} name="creditLimit" className="w-full rounded-md border border-line bg-canvas px-3 py-2 text-ink" />
+            </label>
+            <div className="md:col-span-2 flex justify-end gap-2">
+              <Link href="/dashboard/patients" className={buttonClasses("secondary", "sm")}>
+                Cancel
+              </Link>
+              <button type="submit" className={buttonClasses("primary", "sm")}>
+                Save patient
+              </button>
+            </div>
+          </form>
+        </Panel>
+      )}
 
       <div className="flex flex-wrap items-center gap-3">
         <PatientSearchForm query={query} />
@@ -81,9 +175,9 @@ export default async function PatientsPage({
             title="No matching patient"
             description={`Nothing in the registry matches “${query}”. Check the EMR ID, name or phone number, or create a new record.`}
             action={
-              <button type="button" className={buttonClasses("primary", "sm")}>
+              <Link href="/dashboard/patients?new=1" className={buttonClasses("primary", "sm")}>
                 Create patient
-              </button>
+              </Link>
             }
           />
         ) : (
@@ -107,10 +201,10 @@ export default async function PatientsPage({
                       <PatientCell patient={patient} />
                     </Td>
                     <Td className="whitespace-nowrap text-ink-soft">
-                      {ageFrom(patient.dateOfBirth, TODAY)} yrs · {patient.sex}
+                      {ageFrom(patient.dateOfBirth, new Date().toISOString().slice(0, 10))} yrs · {patient.sex}
                     </Td>
                     <Td className="text-ink-soft">
-                      <span className="block whitespace-nowrap">{patient.phone}</span>
+                      <span className="block whitespace-nowrap">{patient.phone ?? "—"}</span>
                       {patient.email && (
                         <span className="block truncate text-[0.75rem] text-ink-faint">
                           {patient.email}
@@ -156,10 +250,13 @@ export default async function PatientsPage({
 function matchesQuery(patient: Patient, query: string): boolean {
   const q = query.toLowerCase();
   const name = `${patient.firstName} ${patient.lastName}`.toLowerCase();
+  const phoneDigits = (patient.phone ?? "").replace(/\s/g, "");
+  const queryDigits = q.replace(/\s/g, "");
+
   return (
     patient.emrId.toLowerCase().includes(q) ||
     name.includes(q) ||
     patient.lastName.toLowerCase().startsWith(q) ||
-    patient.phone.replace(/\s/g, "").includes(q.replace(/\s/g, ""))
+    phoneDigits.includes(queryDigits)
   );
 }

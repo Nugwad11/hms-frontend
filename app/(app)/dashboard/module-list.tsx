@@ -120,7 +120,9 @@ export const idCell = (row: Record<string, unknown>) => (
 
 export const patientCell = (emrKey = "patientEmrId", nameKey = "patientName") =>
   function render(row: Record<string, unknown>) {
-    return <PatientLink emrId={String(row[emrKey])} name={String(row[nameKey])} />;
+    const emrId = row[emrKey] ? String(row[emrKey]) : "";
+    const name = row[nameKey] ? String(row[nameKey]) : "—";
+    return <PatientLink emrId={emrId} name={name} />;
   };
 
 export const dateCell = (key: string) =>

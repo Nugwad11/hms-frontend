@@ -6,8 +6,8 @@ import { PatientLink } from "@/components/dashboard/patient-cell";
 import { PipelineStrip } from "@/components/dashboard/queue";
 import { EmptyState, Panel, PanelHeader, Tabs } from "@/components/ui/panel";
 import { formatDateTime } from "@/lib/format";
-import { imagingRequests } from "@/lib/mock-data";
-import type { ImagingState } from "@/lib/types";
+import { getImagingRequests } from "@/lib/imaging";
+import type { ImagingRequest, ImagingState } from "@/lib/types";
 
 /**
  * Imaging.
@@ -27,6 +27,8 @@ export default async function ImagingPage({
 }) {
   const { tab } = await searchParams;
   const active = tab ?? "open";
+
+  const imagingRequests = await getImagingRequests();
 
   const byState = (state: ImagingState) => imagingRequests.filter((i) => i.state === state);
 
@@ -140,7 +142,7 @@ function RequestList({
 }: {
   title: string;
   description: string;
-  rows: typeof imagingRequests;
+  rows: ImagingRequest[];
   action: string;
   showReport?: boolean;
 }) {

@@ -16,9 +16,10 @@ export function PatientLink({
   sub?: string;
   avatar?: boolean;
 }) {
+  const targetHref = emrId ? `/dashboard/patients/${encodeURIComponent(emrId)}` : "#";
   return (
     <Link
-      href={`/dashboard/patients/${encodeURIComponent(emrId)}`}
+      href={targetHref}
       className="group inline-flex min-w-0 items-center gap-2.5"
     >
       {avatar && <InitialsChip name={name} />}

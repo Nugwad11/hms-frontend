@@ -6,8 +6,8 @@ import { PageHeader, MetaPair } from "@/components/dashboard/page-header";
 import { PatientLink } from "@/components/dashboard/patient-cell";
 import { EmptyState, Panel, PanelHeader, Td, Th } from "@/components/ui/panel";
 import { formatDateTime } from "@/lib/format";
-import { procedures } from "@/lib/mock-data";
-import type { ProcedureStatus } from "@/lib/types";
+import { getProcedures } from "@/lib/procedures";
+import type { ProcedureRequest, ProcedureStatus } from "@/lib/types";
 
 /**
  * Procedure.
@@ -27,6 +27,7 @@ export default async function ProceduresPage({
   searchParams: Promise<{ status?: string }>;
 }) {
   const { status } = await searchParams;
+  const procedures = await getProcedures();
 
   const statuses: ProcedureStatus[] = ["Open", "Started", "Concluded", "Cancelled"];
   const rows = procedures
@@ -150,7 +151,7 @@ export default async function ProceduresPage({
         />
         {procedures
           .filter((p) => p.status === "Started" || p.status === "Concluded")
-          .map((procedure) => (
+          .map((procedure: ProcedureRequest) => (
             <div key={procedure.id} className="border-t border-line px-5 py-4">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-mono text-[0.75rem] text-ink-faint">{procedure.id}</span>

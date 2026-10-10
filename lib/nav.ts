@@ -12,9 +12,11 @@ import {
   Receipt,
   Scan,
   Share2,
+  ShieldCheck,
   Stethoscope,
   Syringe,
   UserSearch,
+  Users,
 } from "@/components/ui/icons";
 
 /**
@@ -92,6 +94,15 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     label: "Financial",
     items: [{ label: "Billing", href: "/dashboard/billing", icon: Receipt }],
+  },
+  {
+    label: "Administration",
+    items: [
+      { label: "Users & Invitations", href: "/dashboard/admin/users", icon: Users },
+      { label: "Departments", href: "/dashboard/admin/departments", icon: Users },
+      { label: "User Categories", href: "/dashboard/admin/user-categories", icon: Users },
+      { label: "Roles & Permissions", href: "/dashboard/admin/roles", icon: ShieldCheck },
+    ],
   },
 ];
 

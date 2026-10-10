@@ -3,6 +3,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Close } from "@/components/ui/icons";
 import type { AppAlert } from "@/lib/alerts";
+import type { SessionProfile } from "@/lib/session-types";
 import type { PatientRef } from "./patient-search";
 import { Sidebar } from "./sidebar";
 import { Topbar } from "./topbar";
@@ -12,12 +13,14 @@ import { Topbar } from "./topbar";
  * screens, and a sticky topbar carrying the global patient lookup.
  */
 export function AppShell({
+  session,
   counts,
   patients,
   alerts,
   facilityDate,
   children,
 }: {
+  session: SessionProfile;
   counts: Record<string, number>;
   patients: PatientRef[];
   alerts: AppAlert[];
@@ -98,6 +101,7 @@ export function AppShell({
 
       <div className="flex min-w-0 flex-1 flex-col">
         <Topbar
+          user={session.user}
           patients={patients}
           alerts={alerts}
           facilityDate={facilityDate}

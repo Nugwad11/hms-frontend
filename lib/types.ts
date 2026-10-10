@@ -396,6 +396,51 @@ export type UnbilledTab =
   | "Quotation"
   | "Packages";
 
+/* ------------------------------------------------------------- dashboard */
+
+/** Bed occupancy counts — the return of `bedOccupancy()` in `lib/mock-data.ts`. */
+export interface BedOccupancy {
+  total: number;
+  occupied: number;
+  available: number;
+  cleaning: number;
+  reserved: number;
+  percentOccupied: number;
+}
+
+/**
+ * `GET /api/v1/dashboard/summary` — the 23-key KPI object.
+ *
+ * Field-for-field the return of `dashboardCounts()` in `lib/mock-data.ts`, which
+ * is the contract (guide §8.6). `beds` is the occupancy object above, not a
+ * count, which is why a hand count of the "numbers" lands on 22 rather than 23.
+ */
+export interface DashboardSummary {
+  appointmentsToday: number;
+  checkedIn: number;
+  awaitingConfirmation: number;
+  walkIns: number;
+  encountersInProgress: number;
+  awaitingCharting: number;
+  inbound: number;
+  beds: BedOccupancy;
+  labOpen: number;
+  labAwaitingApproval: number;
+  labRejected: number;
+  imagingAwaiting: number;
+  prescriptionsOpen: number;
+  prescriptionsFilled: number;
+  allergyAlerts: number;
+  proceduresStarted: number;
+  unbilledCount: number;
+  unbilledTotal: number;
+  claimsOpen: number;
+  claimsDraft: number;
+  claimsOutstanding: number;
+  tasksDue: number;
+  tasksOverdue: number;
+}
+
 /* ----------------------------------------------------- clinical tasks/vitals */
 
 export interface VitalReading {
@@ -426,6 +471,7 @@ export type ClinicalTaskCategory =
 export interface ClinicalTask {
   id: string;
   patientEmrId: string;
+  patientName: string;
   category: ClinicalTaskCategory;
   /** Number of times the task should be executed */
   taskCount: number;

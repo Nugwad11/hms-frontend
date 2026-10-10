@@ -1,16 +1,36 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { buttonClasses } from "@/components/ui/button";
 import { Checkbox, Divider, FieldError, Input, Label } from "@/components/ui/field";
 import { PasswordInput } from "@/components/ui/password-input";
+import { login } from "@/lib/api";
+import { ApiError } from "@/lib/api-problem";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 type Errors = { email?: string; password?: string };
 
-export function LoginForm() {
+/** Only in-app paths are honoured, so `?next=` cannot be an open redirect. */
+function safeNext(next: string | undefined): string {
+  if (!next || !next.startsWith("/") || next.startsWith("//")) return "/dashboard";
+  return next;
+}
+
+/** A message that is safe to render for whatever the login call threw. */
+function signInMessage(error: unknown): string {
+  if (error instanceof ApiError) {
+    if (error.status === 401) return "The email address or password is incorrect.";
+    if (error.status === 429) return "Too many attempts. Wait a moment and try again.";
+    return error.message || "We could not sign you in. Try again.";
+  }
+  return "We could not reach the server. Check your connection and try again.";
+}
+
+export function LoginForm({ next }: { next?: string }) {
+  const router = useRouter();
   const [errors, setErrors] = useState<Errors>({});
   const [submitting, setSubmitting] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -30,6 +50,7 @@ export function LoginForm() {
     const form = new FormData(event.currentTarget);
     const email = String(form.get("email") ?? "");
     const password = String(form.get("password") ?? "");
+    const remember = form.get("remember") !== null;
 
     const found = validate(email, password);
     setErrors(found);
@@ -37,9 +58,20 @@ export function LoginForm() {
 
     setSubmitting(true);
     try {
-      // TODO: replace with your auth endpoint (e.g. a server action or route handler).
-      await new Promise((resolve) => setTimeout(resolve, 700));
-      setNotice("Demo only — no auth backend wired up yet.");
+      await login({ email: email.trim(), password, remember });
+      // Full navigation so the server layout re-reads the fresh session cookie.
+      router.replace(safeNext(next));
+      router.refresh();
+    } catch (error) {
+      // Field-level problems (if any) bind to the inputs; the summary always shows.
+      const fields = error instanceof ApiError ? error.fieldErrors : undefined;
+      if (fields) {
+        const nextErrors: Errors = {};
+        if (typeof fields.email === "string") nextErrors.email = fields.email;
+        if (typeof fields.password === "string") nextErrors.password = fields.password;
+        if (Object.keys(nextErrors).length > 0) setErrors(nextErrors);
+      }
+      setNotice(signInMessage(error));
     } finally {
       setSubmitting(false);
     }
@@ -103,8 +135,8 @@ export function LoginForm() {
 
       {notice ? (
         <p
-          role="status"
-          className="mt-4 rounded-lg border border-line bg-canvas-alt px-3.5 py-2.5 text-[0.8125rem] text-ink-soft"
+          role="alert"
+          className="mt-4 rounded-lg border border-danger-200 bg-danger-50 px-3.5 py-2.5 text-[0.8125rem] text-danger-700"
         >
           {notice}
         </p>
