@@ -378,6 +378,8 @@ export interface Claim {
 
 export interface BillLine {
   id: string;
+  patientEmrId: string;
+  patientName: string;
   description: string;
   category: "Lab" | "Procedure" | "Radiology" | "Drug" | "Consumable" | "Nursing" | "Misc";
   serviceCentre: string;

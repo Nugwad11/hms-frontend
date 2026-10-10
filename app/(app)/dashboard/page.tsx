@@ -8,34 +8,48 @@ import { Metric, MetricRow } from "@/components/dashboard/metric";
 import { PageHeader, MetaPair } from "@/components/dashboard/page-header";
 import { PatientLink } from "@/components/dashboard/patient-cell";
 import { Meter, PipelineStrip, QueueList } from "@/components/dashboard/queue";
-import {
-  TODAY,
-  appointments,
-  imagingRequests,
-  labRequests,
-  unbilledLines,
-  wards,
-} from "@/lib/mock-data";
+import { getAppointments } from "@/lib/appointments";
+import { getBillLines } from "@/lib/billing";
 import { getDashboardSummary } from "@/lib/counts";
 import { formatMoney, formatTime, formatNumber } from "@/lib/format";
+import { getImagingRequests } from "@/lib/imaging";
+import { getLabRequests } from "@/lib/lab";
+import { getWards } from "@/lib/inpatients";
 
 export const metadata: Metadata = {
   title: "Dashboard",
 };
 
 /**
- * The KPI tiles and the "Waiting for action" queue read the live
- * `/dashboard/summary`. The list panels below — today's clinic, ward occupancy,
- * the lab and imaging pipelines, and the unbilled table — still read the
- * placeholder dataset; those are the per-module read migrations (Appendix C
- * step 3) and the next slice. Until the clinical seed (Appendix B.4) lands they
- * can only ever disagree, because the auth-only seed has no clinical rows.
+ * The dashboard reads the live read models for the summary, appointment list,
+ * ward occupancy, lab pipeline, imaging queue and Unbilled billing lines.
+ * The summary remains the canonical source for KPI counts while the per-module
+ * lists render the current rows from the API so the page reflects the facility
+ * state rather than the design mock.
  */
+function isSameCalendarDay(value: string, reference = new Date()): boolean {
+  const date = new Date(value);
+  return (
+    date.getFullYear() === reference.getFullYear() &&
+    date.getMonth() === reference.getMonth() &&
+    date.getDate() === reference.getDate()
+  );
+}
+
 export default async function DashboardPage() {
-  const c = await getDashboardSummary();
+  const [c, appointments, labRequests, imagingRequests, wards, billLines] = await Promise.all([
+    getDashboardSummary(),
+    getAppointments(),
+    getLabRequests(),
+    getImagingRequests(),
+    getWards(),
+    getBillLines("Unbilled"),
+  ]);
+
   const today = appointments
-    .filter((a) => a.start.startsWith(TODAY))
+    .filter((appointment) => isSameCalendarDay(appointment.start))
     .sort((a, b) => a.start.localeCompare(b.start));
+  const unbilledLines = billLines.filter((line) => !line.billed).slice(0, 5);
 
   return (
     <div className="mx-auto max-w-[100rem] space-y-8">
@@ -400,7 +414,7 @@ export default async function DashboardPage() {
               </tr>
             </thead>
             <tbody>
-              {unbilledLines.slice(0, 5).map((line) => (
+              {unbilledLines.map((line) => (
                 <tr key={line.id} className="hover:bg-canvas-alt/60">
                   <Td className="text-ink">{line.description}</Td>
                   <Td>
