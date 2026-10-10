@@ -1,0 +1,100 @@
+import {
+  Activity,
+  Baby,
+  Bed,
+  CalendarDays,
+  FileText,
+  Flask,
+  LayoutDashboard,
+  ListChecks,
+  Package,
+  Pill,
+  Receipt,
+  Scan,
+  Share2,
+  Stethoscope,
+  Syringe,
+  UserSearch,
+} from "@/components/ui/icons";
+
+/**
+ * Sidebar module map.
+ *
+ * Labels mirror the module titles in /docs one-for-one so the running app and
+ * the written specification stay in step. This module holds no data — queue
+ * badges are resolved from `getNavCounts()` in lib/counts.ts, which runs on the
+ * server, so nothing here needs to be a client component.
+ */
+
+export type IconComponent = (props: React.SVGProps<SVGSVGElement>) => React.ReactElement;
+
+export interface NavItem {
+  label: string;
+  href: string;
+  icon: IconComponent;
+  /** Show a divider above this item to separate sub-sections within a group. */
+  separated?: boolean;
+}
+
+export interface NavGroup {
+  label: string;
+  items: NavItem[];
+}
+
+export const NAV_GROUPS: NavGroup[] = [
+  {
+    label: "Overview",
+    items: [{ label: "Dashboard", href: "/dashboard", icon: LayoutDashboard }],
+  },
+  {
+    label: "Patients",
+    items: [
+      { label: "Find & Create", href: "/dashboard/patients", icon: UserSearch },
+      { label: "Appointments", href: "/dashboard/appointments", icon: CalendarDays },
+      { label: "Encounters", href: "/dashboard/encounters", icon: Stethoscope },
+    ],
+  },
+  {
+    label: "Inpatient",
+    items: [
+      { label: "Inpatient Care", href: "/dashboard/inpatients", icon: Bed },
+      { label: "Clinical Tasks", href: "/dashboard/clinical-tasks", icon: ListChecks },
+      { label: "Antenatal", href: "/dashboard/antenatal", icon: Baby },
+      { label: "Physiotherapy", href: "/dashboard/physiotherapy", icon: Activity },
+    ],
+  },
+  {
+    label: "Diagnostics",
+    items: [
+      { label: "Laboratory", href: "/dashboard/lab", icon: Flask },
+      { label: "Imaging", href: "/dashboard/imaging", icon: Scan },
+    ],
+  },
+  {
+    label: "Therapy & Orders",
+    items: [
+      { label: "Pharmacy", href: "/dashboard/pharmacy", icon: Pill },
+      { label: "Procedures", href: "/dashboard/procedures", icon: Syringe },
+      {
+        label: "Non-Drug Consumables",
+        href: "/dashboard/consumables",
+        icon: Package,
+      },
+    ],
+  },
+  {
+    label: "Records",
+    items: [
+      { label: "Medical Reports", href: "/dashboard/medical-reports", icon: FileText },
+      { label: "Referrals", href: "/dashboard/referrals", icon: Share2 },
+    ],
+  },
+  {
+    label: "Financial",
+    items: [{ label: "Billing", href: "/dashboard/billing", icon: Receipt }],
+  },
+];
+
+export function allNavItems(): NavItem[] {
+  return NAV_GROUPS.flatMap((group) => group.items);
+}

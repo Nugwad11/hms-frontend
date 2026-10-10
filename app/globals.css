@@ -1,0 +1,84 @@
+@import "tailwindcss";
+
+@theme {
+  /* Brand — calm clinical teal */
+  --color-brand-50: #eff7f7;
+  --color-brand-100: #d7ebea;
+  --color-brand-200: #b0d9d8;
+  --color-brand-300: #7fc0c0;
+  --color-brand-400: #4ba2a3;
+  --color-brand-500: #2d8687;
+  --color-brand-600: #206b6d;
+  --color-brand-700: #1d5658;
+  --color-brand-800: #1c4648;
+  --color-brand-900: #1b3c3e;
+
+  /* Neutrals — cool slate */
+  --color-canvas: #ffffff;
+  --color-canvas-alt: #f6f9f9;
+  --color-ink: #0c1416;
+  --color-ink-soft: #4c5c62;
+  --color-ink-faint: #5f7076;
+  --color-line: #e3e9eb;
+  --color-line-strong: #cfd8db;
+  /* Form-control boundary only. Kept distinct from line/line-strong so inputs
+     clear WCAG 1.4.11 (3:1) without darkening every hairline in the UI. */
+  --color-line-input: #7f8f96;
+
+  /* Feedback */
+  --color-danger-50: #fdf3f2;
+  --color-danger-200: #f2cdc8;
+  --color-danger-500: #c0402f;
+  --color-danger-600: #a53526;
+  --color-danger-700: #8a2d21;
+
+  --color-success-50: #eef7f1;
+  --color-success-200: #c3e2d1;
+  --color-success-600: #2d7a52;
+  --color-success-700: #256442;
+
+  --color-warn-50: #fdf7ec;
+  --color-warn-200: #f0dcb4;
+  --color-warn-600: #96650f;
+  --color-warn-700: #7a5210;
+
+  --color-info-50: #eff5fb;
+  --color-info-200: #c6dbf0;
+  --color-info-600: #2a6299;
+  --color-info-700: #234f7a;
+}
+
+@theme inline {
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+}
+
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 5rem;
+}
+
+body {
+  background-color: var(--color-canvas);
+  color: var(--color-ink);
+  font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+::selection {
+  background-color: var(--color-brand-100);
+  color: var(--color-brand-900);
+}
+
+/* Consistent, quiet focus treatment across interactive elements. */
+:focus-visible {
+  outline: 2px solid var(--color-brand-400);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}

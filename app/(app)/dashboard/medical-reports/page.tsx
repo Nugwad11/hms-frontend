@@ -1,0 +1,64 @@
+import type { Metadata } from "next";
+import {
+  dateTimeCell,
+  idCell,
+  ModuleList,
+  patientCell,
+  primaryCell,
+  statusCell,
+  textCell,
+} from "../module-list";
+import { medicalReports } from "@/lib/mock-data";
+
+/**
+ * Medical Report module.
+ *
+ * A report request names the business centre, the medical examination and the
+ * referring person or referral company. Notes are added against the request
+ * before it is approved.
+ */
+export const metadata: Metadata = {
+  title: "Medical reports",
+};
+
+export default async function MedicalReportsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ state?: string }>;
+}) {
+  const { state } = await searchParams;
+  const rows = (state ? medicalReports.filter((r) => r.state === state) : medicalReports) as unknown as Array<
+    Record<string, unknown>
+  >;
+
+  return (
+    <ModuleList
+      config={{
+        eyebrow: "Medical Report",
+        title: "Medical reports",
+        description:
+          "Report requests record the business centre, the medical examination, and the referring person or referral company. Notes are added before a report is approved.",
+        actionLabel: "New medical report",
+        meta: [
+          { label: "Requests", value: medicalReports.length },
+          { label: "Open", value: medicalReports.filter((r) => r.state === "Open").length },
+          { label: "Approved", value: medicalReports.filter((r) => r.state === "Approved").length },
+        ],
+        idKey: "id",
+        columns: [
+          { key: "id", header: "Request", render: idCell },
+          { key: "patientName", header: "Patient", render: patientCell() },
+          { key: "medicalExam", header: "Medical examination", render: primaryCell("medicalExam") },
+          { key: "businessCentre", header: "Business centre", render: textCell("businessCentre") },
+          { key: "referredBy", header: "Referred by", render: textCell("referredBy") },
+          { key: "referralCompany", header: "Referral company", render: textCell("referralCompany") },
+          { key: "requestedAt", header: "Requested", render: dateTimeCell("requestedAt") },
+          { key: "state", header: "Status", render: statusCell("state") },
+        ],
+        rows,
+      }}
+      emptyTitle="No medical report requests"
+      emptyDescription="Report requests raised against a business centre appear here."
+    />
+  );
+}
