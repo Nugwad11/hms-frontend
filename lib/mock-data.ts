@@ -1635,6 +1635,7 @@ export const clinicalTasks: ClinicalTask[] = [
   {
     id: "CT-01",
     patientEmrId: "EMR/16/05/0004",
+    patientName: patientName("EMR/16/05/0004"),
     category: "Blood pressure",
     taskCount: 6,
     interval: "4 hourly",
@@ -1646,6 +1647,7 @@ export const clinicalTasks: ClinicalTask[] = [
   {
     id: "CT-02",
     patientEmrId: "EMR/16/05/0010",
+    patientName: patientName("EMR/16/05/0010"),
     category: "Respiratory rate",
     taskCount: 12,
     interval: "2 hourly",
@@ -1657,6 +1659,7 @@ export const clinicalTasks: ClinicalTask[] = [
   {
     id: "CT-03",
     patientEmrId: "EMR/16/05/0006",
+    patientName: patientName("EMR/16/05/0006"),
     category: "Oxygen saturation",
     taskCount: 8,
     interval: "2 hourly",
@@ -1668,6 +1671,7 @@ export const clinicalTasks: ClinicalTask[] = [
   {
     id: "CT-04",
     patientEmrId: "EMR/16/05/0007",
+    patientName: patientName("EMR/16/05/0007"),
     category: "Temperature",
     taskCount: 4,
     interval: "6 hourly",
@@ -1679,6 +1683,7 @@ export const clinicalTasks: ClinicalTask[] = [
   {
     id: "CT-05",
     patientEmrId: "EMR/16/05/0008",
+    patientName: patientName("EMR/16/05/0008"),
     category: "Weight",
     taskCount: 1,
     interval: "Once daily",
@@ -1690,6 +1695,7 @@ export const clinicalTasks: ClinicalTask[] = [
   {
     id: "CT-06",
     patientEmrId: "EMR/16/05/0005",
+    patientName: patientName("EMR/16/05/0005"),
     category: "Fluid balance",
     taskCount: 3,
     interval: "8 hourly",
@@ -1701,6 +1707,7 @@ export const clinicalTasks: ClinicalTask[] = [
   {
     id: "CT-07",
     patientEmrId: "EMR/16/05/0009",
+    patientName: patientName("EMR/16/05/0009"),
     category: "Blood pressure",
     taskCount: 4,
     interval: "4 hourly",
@@ -1998,6 +2005,7 @@ export const specialEvents: SpecialEvent[] = [
   {
     id: "SE-01",
     patientEmrId: "EMR/16/05/0004",
+    patientName: patientName("EMR/16/05/0004"),
     title: "Falls risk assessment",
     details: "High falls risk. Bed rails raised, call bell within reach, attendant requested.",
     at: t("06:20"),
@@ -2006,6 +2014,7 @@ export const specialEvents: SpecialEvent[] = [
   {
     id: "SE-02",
     patientEmrId: "EMR/16/05/0006",
+    patientName: patientName("EMR/16/05/0006"),
     title: "Cardiac arrest call",
     details: "Crash call activated at 06:40, resuscitation team attended, ROSC achieved at 07:05.",
     at: t("06:40"),
@@ -2014,6 +2023,7 @@ export const specialEvents: SpecialEvent[] = [
   {
     id: "SE-03",
     patientEmrId: "EMR/16/05/0006",
+    patientName: patientName("EMR/16/05/0006"),
     title: "Family update",
     details: "Next of kin informed of condition and current management plan.",
     at: t("10:15"),

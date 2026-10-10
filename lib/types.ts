@@ -536,6 +536,7 @@ export interface SpecialEvent {
   id: string;
   /** Omitted for ward-level events that belong to no single patient. */
   patientEmrId?: string;
+  patientName?: string;
   title: string;
   details: string;
   at: string;
