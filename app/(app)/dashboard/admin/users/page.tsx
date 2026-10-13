@@ -48,15 +48,6 @@ interface AdminUserRecord {
   createdAt: string;
 }
 
-interface AdminUsersPageResponse {
-  data: AdminUserRecord[];
-  meta: {
-    nextCursor: string | null;
-    hasMore: boolean;
-    limit: number;
-  };
-}
-
 export const metadata: Metadata = {
   title: "Users & invitations",
 };
@@ -68,10 +59,9 @@ export default async function AdminUsersPage({
 }) {
   const { search } = await searchParams;
   const query = (search ?? "").trim();
-  const page = await serverApiFetch<AdminUsersPageResponse>(
+  const users = await serverApiFetch<AdminUserRecord[]>(
     `/admin/users?limit=50${query ? `&search=${encodeURIComponent(query)}` : ""}`,
   );
-  const users = page.data;
 
   const activeCount = users.filter((user) => user.status === "Active").length;
   const pendingCount = users.filter((user) => user.hasPendingInvitation || user.status === "Pending").length;
