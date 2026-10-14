@@ -93,7 +93,14 @@ export const NAV_GROUPS: NavGroup[] = [
   },
   {
     label: "Financial",
-    items: [{ label: "Billing", href: "/dashboard/billing", icon: Receipt }],
+    items: [
+      { label: "Fees", href: "/dashboard/fees", icon: Receipt },
+      { label: "Payments", href: "/dashboard/payments", icon: Activity },
+    ],
+  },
+  {
+    label: "Supplies",
+    items: [{ label: "Inventory", href: "/dashboard/inventory", icon: Package }],
   },
   {
     label: "Administration",
