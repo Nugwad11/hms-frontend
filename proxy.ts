@@ -8,7 +8,7 @@ import { NextResponse, type NextRequest } from "next/server";
  * gate — are *either* session cookies present? — and sends anonymous visitors to
  * the login page.
  *
- * The gate is deliberately shallow. Proxy runs at the edge of every matched
+ * The gatew is deliberately shallow. Proxy runs at the edge of every matched
  * request and must not import the server-only API client or hit the database, so
  * it checks cookie presence, not validity. The authoritative check is
  * `getSession()` in `app/(app)/layout.tsx`, which calls the backend and redirects
