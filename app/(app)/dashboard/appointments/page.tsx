@@ -13,6 +13,11 @@ import { serverApiFetch } from "@/lib/api-server";
 import { getAppointments, getLossFollowUps } from "@/lib/appointments";
 import { TODAY, appointments as mockAppointments, clinics, getPatient, resources } from "@/lib/mock-data";
 import { WeekCalendar } from "./week-calendar";
+import { AppointmentModal, type DepartmentOption } from "./appointment-modal";
+
+interface DepartmentRecord extends DepartmentOption {
+  active: boolean;
+}
 
 async function createAppointmentAction(formData: FormData) {
   "use server";
@@ -49,12 +54,15 @@ export const metadata: Metadata = {
 export default async function AppointmentsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ tab?: string; state?: string; new?: string }>;
+  searchParams: Promise<{ tab?: string; state?: string; new?: string; date?: string }>;
 }) {
-  const { tab, state, new: showNew } = await searchParams;
+  const { tab, state, new: showNew, date } = await searchParams;
   const activeTab = tab ?? "calendar";
-  const appointments = await getAppointments();
-  const lost = await getLossFollowUps();
+  const [appointments, lost, departments] = await Promise.all([
+    getAppointments(),
+    getLossFollowUps(),
+    showNew === "1" ? serverApiFetch<DepartmentRecord[]>("/departments") : Promise.resolve([]),
+  ]);
 
   const today = appointments.filter((a) => a.start.startsWith(TODAY));
   const upcoming = appointments
@@ -107,88 +115,15 @@ export default async function AppointmentsPage({
       <Tabs items={tabs} active={`/dashboard/appointments${activeTab === "calendar" ? "" : `?tab=${activeTab}`}`} />
 
       {showNew === "1" && (
-        <Panel>
-          <PanelHeader
-            title="New appointment"
-            description="Create a booking for a patient and keep the schedule aligned with the clinic day."
-          />
-          <form action={createAppointmentAction} className="grid gap-4 md:grid-cols-2">
-            <label className="space-y-2 text-sm text-ink-soft">
-              <span>Patient EMR ID</span>
-              <input
-                name="patientEmrId"
-                defaultValue="EMR/16/05/0002"
-                className="w-full rounded-md border border-line bg-canvas px-3 py-2 text-ink"
-                required
-              />
-            </label>
-            <label className="space-y-2 text-sm text-ink-soft">
-              <span>Department</span>
-              <input
-                name="department"
-                defaultValue="GOPD"
-                className="w-full rounded-md border border-line bg-canvas px-3 py-2 text-ink"
-              />
-            </label>
-            <label className="space-y-2 text-sm text-ink-soft">
-              <span>Appointment type</span>
-              <select
-                name="appointmentType"
-                defaultValue="Follow up visit"
-                className="w-full rounded-md border border-line bg-canvas px-3 py-2 text-ink"
-              >
-                <option>Regular visit</option>
-                <option>Follow up visit</option>
-                <option>Investigation review</option>
-              </select>
-            </label>
-            <label className="space-y-2 text-sm text-ink-soft">
-              <span>State</span>
-              <select
-                name="state"
-                defaultValue="Confirmed"
-                className="w-full rounded-md border border-line bg-canvas px-3 py-2 text-ink"
-              >
-                <option>Confirmed</option>
-                <option>Unconfirmed</option>
-                <option>Missed</option>
-              </select>
-            </label>
-            <label className="space-y-2 text-sm text-ink-soft">
-              <span>Starts at</span>
-              <input
-                name="startsAt"
-                type="datetime-local"
-                defaultValue="2016-05-04T10:00"
-                className="w-full rounded-md border border-line bg-canvas px-3 py-2 text-ink"
-                required
-              />
-            </label>
-            <label className="space-y-2 text-sm text-ink-soft">
-              <span>Duration (minutes)</span>
-              <input
-                name="durationMinutes"
-                type="number"
-                min={5}
-                max={480}
-                defaultValue={20}
-                className="w-full rounded-md border border-line bg-canvas px-3 py-2 text-ink"
-              />
-            </label>
-            <label className="flex items-center gap-2 text-sm text-ink-soft md:col-span-2">
-              <input name="walkIn" type="checkbox" />
-              Walk-in patient
-            </label>
-            <div className="md:col-span-2 flex justify-end">
-              <button type="submit" className={buttonClasses("primary", "sm")}>
-                Save appointment
-              </button>
-            </div>
-          </form>
-        </Panel>
+        <AppointmentModal
+          open
+          departments={departments.filter((department) => department.active)}
+          defaultStartsAt={new Date().toISOString().slice(0, 16)}
+          action={createAppointmentAction}
+        />
       )}
 
-      {activeTab === "calendar" && <CalendarView appointments={appointments} />}
+      {activeTab === "calendar" && <CalendarView appointments={appointments} startDate={date} />}
 
       {activeTab === "clinic" && <ClinicView state={state} />}
 
@@ -203,10 +138,18 @@ export default async function AppointmentsPage({
 
 /* ---------------------------------------------------------------- calendar */
 
-function CalendarView({ appointments: all }: { appointments: typeof mockAppointments }) {
-  // Seven days from today, matching the fixed placeholder dataset.
+function CalendarView({
+  appointments: all,
+  startDate,
+}: {
+  appointments: typeof mockAppointments;
+  startDate?: string;
+}) {
+  const weekStart = isDateKey(startDate) ? startDate : TODAY;
+  const previousWeek = shiftDateKey(weekStart, -7);
+  const nextWeek = shiftDateKey(weekStart, 7);
   const days = Array.from({ length: 7 }, (_, index) => {
-    const date = new Date(`${TODAY}T00:00:00Z`);
+    const date = new Date(`${weekStart}T00:00:00Z`);
     date.setUTCDate(date.getUTCDate() + index);
     const iso = date.toISOString().slice(0, 10);
     return {
@@ -221,23 +164,48 @@ function CalendarView({ appointments: all }: { appointments: typeof mockAppointm
     <Panel>
       <PanelHeader
         title="Appointment clinic calendar"
-        description="One week from today. Each block shows the patient, start time and clinician; the amber marker flags a non-registered walk-in."
+        description={`Week of ${formatDate(weekStart)}. Each block shows the patient, start time and clinician; the amber marker flags a non-registered walk-in.`}
         action={
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[0.75rem] text-ink-faint">
-            <span className="flex items-center gap-1.5">
-              <span aria-hidden="true" className="size-1.5 rounded-full bg-warn-600" />
-              Walk-in
-            </span>
-            <span className="flex items-center gap-1.5">
-              <span aria-hidden="true" className="size-1.5 rounded-full bg-brand-500" />
-              Checked in
-            </span>
+          <div className="flex flex-col items-end gap-2">
+            <div className="flex flex-wrap gap-1.5">
+              <Link href={`/dashboard/appointments?date=${previousWeek}`} className={buttonClasses("secondary", "sm")}>
+                Previous week
+              </Link>
+              <Link href="/dashboard/appointments" className={buttonClasses("ghost", "sm")}>
+                Today
+              </Link>
+              <Link href={`/dashboard/appointments?date=${nextWeek}`} className={buttonClasses("secondary", "sm")}>
+                Next week
+              </Link>
+            </div>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[0.75rem] text-ink-faint">
+              <span className="flex items-center gap-1.5">
+                <span aria-hidden="true" className="size-1.5 rounded-full bg-warn-600" />
+                Walk-in
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span aria-hidden="true" className="size-1.5 rounded-full bg-brand-500" />
+                Checked in
+              </span>
+            </div>
           </div>
         }
       />
       <WeekCalendar days={days} appointments={all} />
     </Panel>
   );
+}
+
+function isDateKey(value?: string): value is string {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00.000Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
+function shiftDateKey(value: string, days: number): string {
+  const date = new Date(`${value}T00:00:00.000Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
 }
 
 /* ------------------------------------------------------------------ clinic */
