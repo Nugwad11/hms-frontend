@@ -111,6 +111,7 @@ The 58 named exports of `lib/mock-data.ts` map to API endpoints as follows:
 | `patients`, `getPatient()` | `GET /api/v1/patients`, `GET /api/v1/patients/:emrId` |
 | `patientName()` | Embedded as `patientName` on every clinical list response |
 | `clinics` | `GET /api/v1/clinics` |
+| Appointment department picker | `GET /api/v1/departments` |
 | `appointments`, `appointmentsFor()` | `GET /api/v1/appointments`, `?patient=` filter |
 | `lossFollowUps` | `GET /api/v1/appointments/loss-follow-ups` |
 | `resources` | `GET /api/v1/resources` |

@@ -1,13 +1,37 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { StatusBadge } from "@/components/ui/badge";
-import { buttonClasses } from "@/components/ui/button";
 import { PageHeader, MetaPair } from "@/components/dashboard/page-header";
 import { PatientLink } from "@/components/dashboard/patient-cell";
 import { EmptyState, Panel, PanelHeader, Td, Th } from "@/components/ui/panel";
-import { CLERKING_STEPS } from "@/lib/types";
+import { StartEncounterButton } from "./start-encounter-button";
+import type { ClinicianOption } from "@/components/dashboard/start-encounter-modal";
+import { CLERKING_STEPS, type Clinic } from "@/lib/types";
 import { formatDateTime, formatTime } from "@/lib/format";
 import { getEncounters } from "@/lib/encounters";
+import { getSession } from "@/lib/session";
+import { serverApiFetch } from "@/lib/api-server";
+
+/** Minimal shape of a row from `GET /admin/users`, for the clinician picker. */
+interface StaffDirectoryUser {
+  id: string;
+  displayName: string;
+  status: string;
+}
+
+/**
+ * Best-effort fetch: an option source the caller may lack permission for, or
+ * that is simply down, degrades to an empty list rather than failing the page.
+ * The primary encounter read (`getEncounters`) is deliberately not wrapped — a
+ * failed read must surface, not render as "no encounters".
+ */
+async function optional<T>(fn: () => Promise<T>, fallback: T): Promise<T> {
+  try {
+    return await fn();
+  } catch {
+    return fallback;
+  }
+}
 
 /**
  * Medical Encounters.
@@ -28,6 +52,19 @@ export default async function EncountersPage({
   const { state } = await searchParams;
 
   const encounters = await getEncounters();
+
+  const session = await getSession();
+  const canWrite = (session?.permissions ?? []).includes("encounters:write");
+
+  const [clinics, staff] = await Promise.all([
+    optional(() => serverApiFetch<Clinic[]>("/clinics"), []),
+    optional(() => serverApiFetch<StaffDirectoryUser[]>("/admin/users?limit=100"), []),
+  ]);
+
+  const clinicOptions = clinics.map((clinic) => clinic.name);
+  const clinicianOptions: ClinicianOption[] = staff
+    .filter((user) => user.status === "Active")
+    .map((user) => ({ id: user.id, name: user.displayName }));
 
   const states = ["Scheduled", "Checked in", "In progress", "Completed", "Cancelled"] as const;
   const rows = encounters
@@ -61,9 +98,11 @@ export default async function EncountersPage({
           </div>
         }
         actions={
-          <button type="button" className={buttonClasses("primary", "sm")}>
-            Start encounter
-          </button>
+          <StartEncounterButton
+            canWrite={canWrite}
+            clinics={clinicOptions}
+            clinicians={clinicianOptions}
+          />
         }
       />
 

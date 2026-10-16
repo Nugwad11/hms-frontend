@@ -7,6 +7,7 @@ import { PatientLink } from "@/components/dashboard/patient-cell";
 import { EmptyState, Panel, PanelHeader, Tabs, Td, Th } from "@/components/ui/panel";
 import { formatDateTime } from "@/lib/format";
 import { getAdmissions, getVitalReadings, getWards } from "@/lib/inpatients";
+import { AdmitPatientButton } from "./admit-patient-button";
 
 /**
  * Inpatient Care.
@@ -78,9 +79,7 @@ export default async function InpatientsPage({
           </div>
         }
         actions={
-          <button type="button" className={buttonClasses("primary", "sm")}>
-            Admit patient
-          </button>
+          <AdmitPatientButton beds={allBeds.filter((bed) => bed.status === "Available")} />
         }
       />
 
