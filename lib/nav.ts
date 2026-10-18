@@ -57,6 +57,12 @@ export const NAV_GROUPS: NavGroup[] = [
     ],
   },
   {
+    label: "Wards",
+    items: [
+      { label: "Wards", href: "/dashboard/wards", icon: Bed },
+    ],
+  },
+  {
     label: "Inpatient",
     items: [
       { label: "Inpatient Care", href: "/dashboard/inpatients", icon: Bed },

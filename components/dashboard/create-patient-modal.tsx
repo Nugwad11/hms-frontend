@@ -470,7 +470,7 @@ export function CreatePatientModal({
           )}
           <div className="flex items-center justify-between gap-3">
             <div className="flex gap-1">
-              {TABS.map((tab, i) => (
+              {TABS.map((tab) => (
                 <button
                   key={tab.id}
                   type="button"

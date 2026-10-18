@@ -17,6 +17,7 @@ interface StaffDirectoryUser {
   id: string;
   displayName: string;
   status: string;
+  category?: { name: string } | null;
 }
 
 /**
@@ -64,7 +65,12 @@ export default async function EncountersPage({
   const clinicOptions = clinics.map((clinic) => clinic.name);
   const clinicianOptions: ClinicianOption[] = staff
     .filter((user) => user.status === "Active")
-    .map((user) => ({ id: user.id, name: user.displayName }));
+    .map((user) => ({
+      id: user.id,
+      name: user.category?.name
+        ? `${user.displayName} (${user.category.name})`
+        : user.displayName,
+    }));
 
   const states = ["Scheduled", "Checked in", "In progress", "Completed", "Cancelled"] as const;
   const rows = encounters
