@@ -6,18 +6,13 @@ import { PageHeader } from "@/components/dashboard/page-header";
 import { EmptyState, Panel, PanelHeader, Td, Th } from "@/components/ui/panel";
 import { formatDate, formatNumber } from "@/lib/format";
 import { serverApiFetch } from "@/lib/api-server";
-
-interface UserCategoryRecord {
-  id: string;
-  name: string;
-  key: string;
-  description: string | null;
-  active: boolean;
-  sortOrder: number;
-  staffCount: number;
-  createdAt: string;
-  updatedAt: string;
-}
+import {
+  AddCategoryButton,
+  EditCategoryButton,
+  DeleteCategoryButton,
+} from "@/components/dashboard/user-category-modal";
+import { AssignCategoryStaffButton } from "@/components/dashboard/assign-category-staff-modal";
+import type { UserCategoryRecord } from "@/lib/user-categories";
 
 export const metadata: Metadata = {
   title: "User categories",
@@ -60,11 +55,7 @@ export default async function AdminUserCategoriesPage({
             </div>
           </div>
         }
-        actions={
-          <Link href="/dashboard/admin/user-categories" className={buttonClasses("primary", "sm")}>
-            Add category
-          </Link>
-        }
+        actions={<AddCategoryButton />}
       />
 
       <Panel>
@@ -97,11 +88,19 @@ export default async function AdminUserCategoriesPage({
         {filteredCategories.length === 0 ? (
           <EmptyState
             title="No categories found"
-            description={query ? `No category matches “${query}”.` : "No user categories have been created for this facility yet."}
+            description={
+              query
+                ? `No category matches “${query}”.`
+                : "No user categories have been created for this facility yet."
+            }
             action={
-              <Link href="/dashboard/admin/user-categories" className={buttonClasses("primary", "sm")}>
-                Refresh
-              </Link>
+              query ? (
+                <Link href="/dashboard/admin/user-categories" className={buttonClasses("primary", "sm")}>
+                  Clear filter
+                </Link>
+              ) : (
+                <AddCategoryButton label="Create first category" />
+              )
             }
           />
         ) : (
@@ -114,6 +113,7 @@ export default async function AdminUserCategoriesPage({
                   <Th>Staff</Th>
                   <Th>Status</Th>
                   <Th>Updated</Th>
+                  <Th className="text-right">Actions</Th>
                 </tr>
               </thead>
               <tbody>
@@ -127,14 +127,36 @@ export default async function AdminUserCategoriesPage({
                         )}
                       </div>
                     </Td>
-                    <Td className="whitespace-nowrap text-ink-soft">{category.key}</Td>
-                    <Td className="whitespace-nowrap text-ink-soft">{formatNumber(category.staffCount)}</Td>
+                    <Td className="whitespace-nowrap font-mono text-xs text-ink-soft">
+                      {category.key}
+                    </Td>
+                    <Td className="whitespace-nowrap text-ink-soft">
+                      <div className="flex items-center gap-1.5">
+                        <span className="font-medium text-ink">{formatNumber(category.staffCount)}</span>
+                        <AssignCategoryStaffButton
+                          category={category}
+                          allCategories={categories}
+                          label="Manage"
+                          className="rounded bg-canvas-alt px-1.5 py-0.5 text-[0.6875rem] font-medium text-brand-700 transition-colors hover:bg-brand-50 hover:text-brand-900"
+                        />
+                      </div>
+                    </Td>
                     <Td>
                       <Badge tone={category.active ? "success" : "neutral"}>
                         {category.active ? "Active" : "Inactive"}
                       </Badge>
                     </Td>
                     <Td className="whitespace-nowrap text-ink-soft">{formatDate(category.updatedAt)}</Td>
+                    <Td className="whitespace-nowrap text-right">
+                      <div className="flex items-center justify-end gap-1">
+                        <EditCategoryButton category={category} />
+                        <AssignCategoryStaffButton
+                          category={category}
+                          allCategories={categories}
+                        />
+                        <DeleteCategoryButton category={category} />
+                      </div>
+                    </Td>
                   </tr>
                 ))}
               </tbody>

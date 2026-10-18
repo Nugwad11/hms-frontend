@@ -6,18 +6,12 @@ import { PageHeader } from "@/components/dashboard/page-header";
 import { EmptyState, Panel, PanelHeader, Td, Th } from "@/components/ui/panel";
 import { formatDate, formatNumber } from "@/lib/format";
 import { serverApiFetch } from "@/lib/api-server";
-
-interface DepartmentRecord {
-  id: string;
-  name: string;
-  code: string | null;
-  description: string | null;
-  active: boolean;
-  sortOrder: number;
-  staffCount: number;
-  createdAt: string;
-  updatedAt: string;
-}
+import {
+  AddDepartmentButton,
+  EditDepartmentButton,
+} from "@/components/dashboard/department-modal";
+import { AssignStaffButton } from "@/components/dashboard/assign-staff-modal";
+import type { DepartmentRecord } from "@/lib/departments";
 
 export const metadata: Metadata = {
   title: "Departments",
@@ -60,11 +54,7 @@ export default async function AdminDepartmentsPage({
             </div>
           </div>
         }
-        actions={
-          <Link href="/dashboard/admin/departments" className={buttonClasses("primary", "sm")}>
-            Add department
-          </Link>
-        }
+        actions={<AddDepartmentButton />}
       />
 
       <Panel>
@@ -99,9 +89,13 @@ export default async function AdminDepartmentsPage({
             title="No departments found"
             description={query ? `No department matches “${query}”.` : "No departments are configured for this facility yet."}
             action={
-              <Link href="/dashboard/admin/departments" className={buttonClasses("primary", "sm")}>
-                Refresh
-              </Link>
+              query ? (
+                <Link href="/dashboard/admin/departments" className={buttonClasses("primary", "sm")}>
+                  Clear filter
+                </Link>
+              ) : (
+                <AddDepartmentButton label="Add first department" />
+              )
             }
           />
         ) : (
@@ -114,6 +108,7 @@ export default async function AdminDepartmentsPage({
                   <Th>Staff</Th>
                   <Th>Status</Th>
                   <Th>Updated</Th>
+                  <Th className="text-right">Actions</Th>
                 </tr>
               </thead>
               <tbody>
@@ -130,8 +125,13 @@ export default async function AdminDepartmentsPage({
                     <Td className="whitespace-nowrap text-ink-soft">
                       {department.code ?? "—"}
                     </Td>
-                    <Td className="whitespace-nowrap text-ink-soft">
-                      {formatNumber(department.staffCount)}
+                    <Td className="whitespace-nowrap">
+                      <AssignStaffButton
+                        department={department}
+                        allDepartments={departments}
+                        label={`${formatNumber(department.staffCount)} staff`}
+                        className="inline-flex items-center gap-1 rounded-full bg-canvas-alt px-2.5 py-0.5 text-xs font-medium text-ink transition-colors hover:bg-brand-50 hover:text-brand-800 hover:ring-1 hover:ring-brand-300"
+                      />
                     </Td>
                     <Td>
                       <Badge tone={department.active ? "success" : "neutral"}>
@@ -140,6 +140,15 @@ export default async function AdminDepartmentsPage({
                     </Td>
                     <Td className="whitespace-nowrap text-ink-soft">
                       {formatDate(department.updatedAt)}
+                    </Td>
+                    <Td className="whitespace-nowrap text-right">
+                      <div className="flex items-center justify-end gap-1.5">
+                        <AssignStaffButton
+                          department={department}
+                          allDepartments={departments}
+                        />
+                        <EditDepartmentButton department={department} />
+                      </div>
                     </Td>
                   </tr>
                 ))}

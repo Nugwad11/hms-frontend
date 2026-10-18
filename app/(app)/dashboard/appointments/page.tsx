@@ -16,7 +16,7 @@ import { WeekCalendar } from "./week-calendar";
 import { AppointmentModal, type DepartmentOption } from "./appointment-modal";
 
 interface DepartmentRecord extends DepartmentOption {
-  active: boolean;
+  active?: boolean;
 }
 
 async function createAppointmentAction(formData: FormData) {
@@ -61,7 +61,9 @@ export default async function AppointmentsPage({
   const [appointments, lost, departments] = await Promise.all([
     getAppointments(),
     getLossFollowUps(),
-    showNew === "1" ? serverApiFetch<DepartmentRecord[]>("/departments") : Promise.resolve([]),
+    showNew === "1" || activeTab === "resources"
+      ? serverApiFetch<DepartmentRecord[]>("/departments").catch(() => [])
+      : Promise.resolve([]),
   ]);
 
   const today = appointments.filter((a) => a.start.startsWith(TODAY));
@@ -117,7 +119,7 @@ export default async function AppointmentsPage({
       {showNew === "1" && (
         <AppointmentModal
           open
-          departments={departments.filter((department) => department.active)}
+          departments={departments.filter((department) => department.active !== false)}
           defaultStartsAt={new Date().toISOString().slice(0, 16)}
           action={createAppointmentAction}
         />
@@ -129,7 +131,7 @@ export default async function AppointmentsPage({
 
       {activeTab === "personal" && <PersonalView />}
 
-      {activeTab === "resources" && <ResourcesView />}
+      {activeTab === "resources" && <ResourcesView liveDepartments={departments} />}
 
       {activeTab === "loss-follow-ups" && <LossFollowUpsView lost={lossFollowUps} />}
     </div>
@@ -383,7 +385,7 @@ function PersonalView() {
 
 /* --------------------------------------------------------------- resources */
 
-function ResourcesView() {
+function ResourcesView({ liveDepartments = [] }: { liveDepartments?: DepartmentRecord[] }) {
   const maxBooked = Math.max(...resources.map((r) => r.bookedToday));
 
   return (
@@ -421,10 +423,28 @@ function ResourcesView() {
       <Panel>
         <PanelHeader
           title="Clinics and departments"
-          count={clinics.length}
+          count={clinics.length + (liveDepartments.length > 0 ? 1 : 0)}
           description="Clinic, then department, then the clinician to see."
         />
         <ul className="divide-y divide-line">
+          {liveDepartments.length > 0 && (
+            <li className="bg-canvas-alt/40 px-5 py-3.5">
+              <div className="flex items-center justify-between">
+                <p className="text-[0.8125rem] font-semibold text-ink">Active Facility Departments</p>
+                <span className="text-[0.6875rem] text-ink-faint">{liveDepartments.length} registered</span>
+              </div>
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {liveDepartments.map((dept) => (
+                  <span
+                    key={dept.id}
+                    className="rounded-full bg-brand-50 px-2.5 py-0.5 text-[0.6875rem] font-medium text-brand-700 ring-1 ring-inset ring-brand-200"
+                  >
+                    {dept.name}
+                  </span>
+                ))}
+              </div>
+            </li>
+          )}
           {clinics.map((clinic) => (
             <li key={clinic.name} className="px-5 py-3.5">
               <p className="text-[0.8125rem] font-medium text-ink">{clinic.name}</p>
