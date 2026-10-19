@@ -10,6 +10,7 @@ import { getPatients } from "@/lib/patients";
 import type { Patient } from "@/lib/types";
 import { PatientSearchForm } from "./search-form";
 import { CreatePatientButton } from "./create-patient-button";
+import { PatientRowActions } from "@/components/dashboard/patient-action-modals";
 
 /**
  * Find and Create Module.
@@ -88,6 +89,7 @@ export default async function PatientsPage({
                   <Th>Allergens</Th>
                   <Th>Last visit</Th>
                   <Th align="right">Outstanding</Th>
+                  <Th align="right">Actions</Th>
                 </tr>
               </thead>
               <tbody>
@@ -131,6 +133,9 @@ export default async function PatientsPage({
                       {patient.outstandingBalance === 0
                         ? "—"
                         : formatMoney(patient.outstandingBalance)}
+                    </Td>
+                    <Td align="right">
+                      <PatientRowActions patient={patient} />
                     </Td>
                   </tr>
                 ))}

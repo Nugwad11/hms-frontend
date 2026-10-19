@@ -6,19 +6,13 @@ import { PageHeader } from "@/components/dashboard/page-header";
 import { EmptyState, Panel, PanelHeader, Td, Th } from "@/components/ui/panel";
 import { formatDate, formatNumber } from "@/lib/format";
 import { serverApiFetch } from "@/lib/api-server";
-
-interface RoleRecord {
-  id: string;
-  key: string;
-  name: string;
-  description: string | null;
-  isSystem: boolean;
-  facilityId: string | null;
-  permissions: string[];
-  userCount: number;
-  createdAt: string;
-  updatedAt: string;
-}
+import {
+  CreateRoleButton,
+  DeleteRoleButton,
+  DuplicateRoleButton,
+  EditRoleButton,
+} from "@/components/dashboard/role-modal";
+import type { RoleRecord } from "@/lib/roles";
 
 export const metadata: Metadata = {
   title: "Roles & permissions",
@@ -61,11 +55,7 @@ export default async function AdminRolesPage({
             </div>
           </div>
         }
-        actions={
-          <Link href="/dashboard/admin/roles" className={buttonClasses("primary", "sm")}>
-            Create role
-          </Link>
-        }
+        actions={<CreateRoleButton />}
       />
 
       <Panel>
@@ -98,11 +88,19 @@ export default async function AdminRolesPage({
         {filteredRoles.length === 0 ? (
           <EmptyState
             title="No roles found"
-            description={query ? `No role matches “${query}”.` : "No roles have been configured for this facility yet."}
+            description={
+              query
+                ? `No role matches “${query}”.`
+                : "No roles have been configured for this facility yet."
+            }
             action={
-              <Link href="/dashboard/admin/roles" className={buttonClasses("primary", "sm")}>
-                Refresh
-              </Link>
+              query ? (
+                <Link href="/dashboard/admin/roles" className={buttonClasses("primary", "sm")}>
+                  Clear filter
+                </Link>
+              ) : (
+                <CreateRoleButton label="Create first role" />
+              )
             }
           />
         ) : (
@@ -116,12 +114,16 @@ export default async function AdminRolesPage({
                   <Th>Users</Th>
                   <Th>Status</Th>
                   <Th>Updated</Th>
+                  <Th className="text-right">Actions</Th>
                 </tr>
               </thead>
               <tbody>
                 {filteredRoles.map((role) => {
                   const displayPermissions = role.permissions.slice(0, 5);
-                  const extraPermissions = Math.max(0, role.permissions.length - displayPermissions.length);
+                  const extraPermissions = Math.max(
+                    0,
+                    role.permissions.length - displayPermissions.length,
+                  );
 
                   return (
                     <tr key={role.id} className="hover:bg-canvas-alt/60">
@@ -129,11 +131,15 @@ export default async function AdminRolesPage({
                         <div className="space-y-1">
                           <div className="font-medium text-ink">{role.name}</div>
                           {role.description && (
-                            <div className="max-w-md text-xs text-ink-soft">{role.description}</div>
+                            <div className="max-w-md text-xs text-ink-soft">
+                              {role.description}
+                            </div>
                           )}
                         </div>
                       </Td>
-                      <Td className="whitespace-nowrap text-ink-soft">{role.key}</Td>
+                      <Td className="whitespace-nowrap font-mono text-xs text-ink-soft">
+                        {role.key}
+                      </Td>
                       <Td>
                         <div className="flex max-w-md flex-wrap gap-1">
                           {displayPermissions.map((permission) => (
@@ -151,13 +157,24 @@ export default async function AdminRolesPage({
                           ) : null}
                         </div>
                       </Td>
-                      <Td className="whitespace-nowrap text-ink-soft">{formatNumber(role.userCount)}</Td>
+                      <Td className="whitespace-nowrap text-ink-soft">
+                        {formatNumber(role.userCount)}
+                      </Td>
                       <Td>
                         <Badge tone={role.isSystem ? "neutral" : "brand"}>
                           {role.isSystem ? "System" : "Custom"}
                         </Badge>
                       </Td>
-                      <Td className="whitespace-nowrap text-ink-soft">{formatDate(role.updatedAt)}</Td>
+                      <Td className="whitespace-nowrap text-ink-soft">
+                        {formatDate(role.updatedAt)}
+                      </Td>
+                      <Td className="whitespace-nowrap text-right">
+                        <div className="flex items-center justify-end gap-1">
+                          <EditRoleButton role={role} />
+                          <DuplicateRoleButton role={role} />
+                          <DeleteRoleButton role={role} />
+                        </div>
+                      </Td>
                     </tr>
                   );
                 })}
