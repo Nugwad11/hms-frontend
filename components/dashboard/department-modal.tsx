@@ -34,7 +34,7 @@ function Field({
   children: ReactNode;
 }) {
   return (
-    <div className="space-y-1.5">
+    <div className="min-w-0 space-y-1.5">
       <label htmlFor={htmlFor} className="block text-[0.8125rem] font-medium text-ink">
         {label}
         {required && <span className="ml-0.5 text-danger-600">*</span>}
@@ -114,8 +114,8 @@ function DepartmentForm({
 
   return (
     <>
-      <div className="flex shrink-0 items-start justify-between border-b border-line px-6 py-5">
-        <div>
+      <div className="flex shrink-0 items-start justify-between border-b border-line px-5 py-4 sm:px-6 sm:py-5">
+        <div className="min-w-0 flex-1">
           <h2 id="department-modal-title" className="text-[1.0625rem] font-semibold text-ink">
             {isEditing ? "Edit department" : "Add department"}
           </h2>
@@ -138,7 +138,7 @@ function DepartmentForm({
       </div>
 
       <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
-        <div className="flex-1 space-y-4 overflow-y-auto px-6 py-5">
+        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-5 text-left sm:px-6">
           <Field
             label="Department name"
             htmlFor="dept-name"
@@ -187,7 +187,7 @@ function DepartmentForm({
             />
           </Field>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="grid min-w-0 grid-cols-1 gap-5">
             <Field
               label="Sort order"
               htmlFor="dept-sort"
@@ -204,7 +204,7 @@ function DepartmentForm({
               />
             </Field>
 
-            <div className="flex flex-col justify-center pt-2">
+            <div className="min-w-0">
               <label className="flex cursor-pointer items-center gap-2.5">
                 <input
                   type="checkbox"
@@ -214,14 +214,14 @@ function DepartmentForm({
                 />
                 <span className="text-[0.8125rem] font-medium text-ink">Active department</span>
               </label>
-              <p className="mt-1 text-[0.75rem] text-ink-faint">
+              <p className="mt-1 pl-[1.625rem] text-[0.75rem] leading-relaxed text-ink-faint">
                 Active departments are selectable for appointments and staff.
               </p>
             </div>
           </div>
         </div>
 
-        <div className="shrink-0 border-t border-line px-6 py-4">
+        <div className="shrink-0 border-t border-line px-5 py-4 sm:px-6">
           {error && (
             <p className="mb-3 rounded-lg bg-danger-50 px-3 py-2 text-[0.8125rem] text-danger-700">
               {error}
@@ -318,7 +318,7 @@ export function DepartmentModal({
       ref={dialogRef}
       onClick={handleBackdropClick}
       aria-labelledby="department-modal-title"
-      className="m-auto max-h-[90dvh] w-full max-w-lg overflow-hidden rounded-2xl bg-canvas shadow-xl backdrop:bg-ink/40 backdrop:backdrop-blur-[2px] open:flex open:flex-col"
+      className="m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-lg overflow-hidden rounded-2xl bg-canvas shadow-xl backdrop:bg-ink/40 backdrop:backdrop-blur-[2px] open:flex open:flex-col"
     >
       {open && (
         <DepartmentForm

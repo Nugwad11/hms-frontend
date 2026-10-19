@@ -314,20 +314,20 @@ export function WardDetailView({ initialWard }: { initialWard: WardDetails }) {
               >
                 <div>
                   {/* Bed Header */}
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <div className="flex size-9 items-center justify-center rounded-xl bg-canvas-alt font-mono text-sm font-bold text-ink">
+                  <div className="flex min-w-0 items-start justify-between gap-3">
+                    <div className="flex min-w-0 flex-1 items-center gap-2">
+                      <div className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-canvas-alt px-1 font-mono text-xs font-bold text-ink">
                         {bed.label.replace(/^[^-]+-/, "")}
                       </div>
-                      <div>
-                        <h3 className="font-semibold text-ink">{bed.label}</h3>
+                      <div className="min-w-0">
+                        <h3 className="break-words font-semibold leading-tight text-ink">{bed.label}</h3>
                         <p className="text-[0.75rem] text-ink-faint">
                           ₦{bed.dailyCharge.toLocaleString()} / day
                         </p>
                       </div>
                     </div>
 
-                    <Badge tone={config.badgeTone}>
+                    <Badge className="shrink-0" tone={config.badgeTone}>
                       {bed.status}
                     </Badge>
                   </div>
