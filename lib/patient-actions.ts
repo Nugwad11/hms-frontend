@@ -155,3 +155,204 @@ export async function deletePatient(emrId: string): Promise<void> {
     method: "DELETE",
   });
 }
+
+export interface CreateEncounterInput {
+  patient: string;
+  encounterType: "Regular visit" | "Follow up visit" | "Investigation review";
+  clinic?: string;
+  clinicianId?: string;
+  scheduledAt?: string;
+}
+
+export interface CreateClinicalTaskInput {
+  patient: string;
+  category:
+    | "Temperature"
+    | "Blood pressure"
+    | "Pulse"
+    | "Respiratory rate"
+    | "Oxygen saturation"
+    | "Weight"
+    | "Fluid balance"
+    | "Medication";
+  taskCount?: number;
+  interval?: string;
+  intervalMinutes?: number;
+  startsAt?: string;
+  status?: "Due" | "Overdue" | "Completed";
+}
+
+export interface CreateSpecialEventInput {
+  patient?: string;
+  title: string;
+  details: string;
+  at?: string;
+}
+
+export interface CreateMarEntryInput {
+  patient: string;
+  drug: string;
+  strength?: string;
+  frequency?: string;
+  route?: string;
+  dueAt?: string;
+  status?: "Due" | "Administered" | "Not administered";
+  doseGiven?: string;
+  comment?: string;
+  prn?: boolean;
+  timesGiven?: number;
+}
+
+export interface CreateLabRequestInput {
+  patient: string;
+  testName: string;
+  panel?: string;
+  priority?: "Routine" | "Urgent" | "STAT";
+  businessUnit?: string;
+  clinicalNotes?: string;
+}
+
+export interface CreateImagingRequestInput {
+  patient: string;
+  investigation: string;
+  businessUnit?: string;
+  clinicalNotes?: string;
+}
+
+export interface PrescriptionLineInput {
+  generic: string;
+  brand?: string;
+  strength?: string;
+  frequency?: string;
+  dose?: string;
+  durationDays?: number;
+  refillable?: boolean;
+  note?: string;
+}
+
+export interface CreatePrescriptionInput {
+  patient: string;
+  businessUnit?: string;
+  writtenVia?: "Encounter Chart/SOAP" | "Patient regimen tab" | "Pharmacy module";
+  lines: PrescriptionLineInput[];
+  allergyAlert?: string;
+}
+
+export interface CreateMedicalHistoryInput {
+  patient: string;
+  condition: string;
+  since: string;
+  status?: "Active" | "Chronic" | "Resolved";
+  notes?: string;
+}
+
+export interface CreateAntenatalInput {
+  patient: string;
+  reason?: "Routine" | "Complication";
+  complicationNote?: string;
+  obstetrician?: string;
+  lmp?: string;
+  lmpSource?: "Patient" | "Scan" | "Unknown";
+  edd?: string;
+  fatherName?: string;
+  fatherPhone?: string;
+  fatherBloodGroup?: string;
+  gravida?: number;
+  para?: number;
+  miscarriages?: number;
+  packagePlan?: string;
+}
+
+export interface CreatePhysiotherapyInput {
+  patient: string;
+  bookedAt?: string;
+  sessionsAvailable?: number;
+  notes?: string;
+}
+
+export interface CreateDocumentInput {
+  patient: string;
+  title: string;
+  category: string;
+  fileName: string;
+  sizeKb?: number;
+  notes?: string;
+}
+
+export async function createPatientEncounter(input: CreateEncounterInput): Promise<any> {
+  return apiFetch("/encounters", {
+    method: "POST",
+    body: input,
+  });
+}
+
+export async function createPatientClinicalTask(input: CreateClinicalTaskInput): Promise<any> {
+  return apiFetch("/clinical-tasks", {
+    method: "POST",
+    body: input,
+  });
+}
+
+export async function createPatientSpecialEvent(input: CreateSpecialEventInput): Promise<any> {
+  return apiFetch("/special-events", {
+    method: "POST",
+    body: input,
+  });
+}
+
+export async function createPatientMarEntry(input: CreateMarEntryInput): Promise<any> {
+  return apiFetch("/mar", {
+    method: "POST",
+    body: input,
+  });
+}
+
+export async function createPatientLabRequest(input: CreateLabRequestInput): Promise<any> {
+  return apiFetch("/lab-requests", {
+    method: "POST",
+    body: input,
+  });
+}
+
+export async function createPatientImagingRequest(input: CreateImagingRequestInput): Promise<any> {
+  return apiFetch("/imaging-requests", {
+    method: "POST",
+    body: input,
+  });
+}
+
+export async function createPatientPrescription(input: CreatePrescriptionInput): Promise<any> {
+  return apiFetch("/prescriptions", {
+    method: "POST",
+    body: input,
+  });
+}
+
+export async function createPatientMedicalHistory(input: CreateMedicalHistoryInput): Promise<any> {
+  return apiFetch("/medical-history", {
+    method: "POST",
+    body: input,
+  });
+}
+
+export async function upsertPatientAntenatal(input: CreateAntenatalInput): Promise<any> {
+  return apiFetch("/antenatal", {
+    method: "POST",
+    body: input,
+  });
+}
+
+export async function createPatientPhysiotherapy(input: CreatePhysiotherapyInput): Promise<any> {
+  return apiFetch("/physiotherapy", {
+    method: "POST",
+    body: input,
+  });
+}
+
+export async function createPatientDocument(input: CreateDocumentInput): Promise<any> {
+  return apiFetch("/attachments", {
+    method: "POST",
+    body: input,
+  });
+}
+
