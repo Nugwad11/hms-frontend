@@ -60,12 +60,13 @@ export interface Appointment {
   id: string;
   patientEmrId: string;
   patientName: string;
+  patientPhone?: string | null;
   /** "Select ' Clinic ', then enter a duration" */
-  clinic: string;
+  clinic: string | null;
   /** "Select the clinic ' Department '" */
-  department: string;
+  department: string | null;
   /** "who do you want to see" */
-  clinician: string;
+  clinician: string | null;
   /** "Consulting room" */
   room?: string;
   type: AppointmentType;

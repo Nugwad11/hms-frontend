@@ -1,5 +1,5 @@
 import { serverApiFetch } from "./api-server";
-import type { Appointment } from "./types";
+import type { Appointment, Clinic, Resource } from "./types";
 
 /**
  * Wire shape of one appointment row.
@@ -34,3 +34,18 @@ export async function getLossFollowUps(): Promise<Appointment[]> {
   const rows = await serverApiFetch<AppointmentRow[]>("/appointments/loss-follow-ups?limit=200");
   return rows as Appointment[];
 }
+
+/**
+ * Locations and devices with their bookings today.
+ */
+export async function getResources(): Promise<Resource[]> {
+  return serverApiFetch<Resource[]>("/resources");
+}
+
+/**
+ * Active clinics and their associated departments.
+ */
+export async function getClinics(): Promise<Clinic[]> {
+  return serverApiFetch<Clinic[]>("/clinics");
+}
+
