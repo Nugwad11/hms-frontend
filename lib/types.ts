@@ -555,7 +555,11 @@ export interface PhysiotherapySession {
   patientName: string;
   bookedAt: string;
   sessionsAvailable: number;
+  sessionsUsed?: number;
+  dischargedAt?: string;
+  outcome?: string;
   notes?: string;
+  sessionNotes?: Array<{ at: string; note: string; author?: string }>;
 }
 
 export interface AntenatalVisit {
