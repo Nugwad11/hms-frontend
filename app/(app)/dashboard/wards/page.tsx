@@ -2,14 +2,20 @@ import type { Metadata } from "next";
 import { PageHeader, MetaPair } from "@/components/dashboard/page-header";
 import { AddWardButton } from "@/components/dashboard/ward-modal";
 import { WardsOverview } from "@/components/dashboard/wards-overview";
+import { WardBedBulkUpload } from "@/components/dashboard/ward-bed-bulk-upload";
 import { getDetailedWards } from "@/lib/wards-server";
+import { serverApiFetch } from "@/lib/api-server";
+import type { DepartmentOption } from "@/lib/departments";
 
 export const metadata: Metadata = {
   title: "Wards & Bed Capacity",
 };
 
 export default async function WardsPage() {
-  const wards = await getDetailedWards();
+  const [wards, departments] = await Promise.all([
+    getDetailedWards(),
+    serverApiFetch<DepartmentOption[]>("/departments").catch(() => []),
+  ]);
 
   const totalBeds = wards.reduce((sum, w) => sum + w.bedCount, 0);
   const totalOccupied = wards.reduce((sum, w) => sum + w.occupiedCount, 0);
@@ -40,6 +46,7 @@ export default async function WardsPage() {
         actions={<AddWardButton />}
       />
 
+      <WardBedBulkUpload wards={wards} departments={departments} />
       <WardsOverview initialWards={wards} />
     </div>
   );
