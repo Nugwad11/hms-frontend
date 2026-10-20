@@ -11,6 +11,7 @@ import {
   Pill,
   Receipt,
   Scan,
+  Settings,
   Share2,
   ShieldCheck,
   Stethoscope,
@@ -111,10 +112,11 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     label: "Administration",
     items: [
-      { label: "Users & Invitations", href: "/dashboard/admin/users", icon: Users },
+      { label: "Staff & Users", href: "/dashboard/admin/users", icon: Users },
       { label: "Departments", href: "/dashboard/admin/departments", icon: Users },
       { label: "User Categories", href: "/dashboard/admin/user-categories", icon: Users },
       { label: "Roles & Permissions", href: "/dashboard/admin/roles", icon: ShieldCheck },
+      { label: "Hospital Settings", href: "/dashboard/admin/settings", icon: Settings },
     ],
   },
 ];
