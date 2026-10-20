@@ -189,10 +189,10 @@ function InviteUserForm({
       <div className="flex shrink-0 items-start justify-between border-b border-line px-6 py-5">
         <div>
           <h2 id="invite-user-modal-title" className="text-[1.0625rem] font-semibold text-ink">
-            Invite staff member
+            Register staff member
           </h2>
           <p className="mt-0.5 text-[0.8125rem] text-ink-soft">
-            Send an invitation link to a clinician or staff member assigned to a facility department.
+            Register a clinician or staff member assigned to a facility department. An email will be sent for them to set their password.
           </p>
         </div>
         <button
@@ -301,11 +301,11 @@ function InviteUserForm({
               />
             </Field>
 
-            <Field label="Staff number" htmlFor="user-staff-num">
+            <Field label="Staff number" htmlFor="user-staff-num" hint="Optional. Leave blank to auto-generate based on hospital settings.">
               <input
                 id="user-staff-num"
                 maxLength={50}
-                placeholder="e.g. STF-0142"
+                placeholder="e.g. STF-0142 (or blank)"
                 value={staffNumber}
                 onChange={(e) => setStaffNumber(e.target.value)}
                 className={ctrl}
@@ -384,7 +384,7 @@ function InviteUserForm({
               disabled={submitting || !departmentId || selectedRoleIds.length === 0}
               className="inline-flex h-9 items-center justify-center gap-2 rounded-full bg-ink px-4 text-sm font-medium text-canvas transition-colors hover:bg-brand-800 disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {submitting ? "Sending invitation..." : "Send invitation"}
+              {submitting ? "Registering user..." : "Register user"}
             </button>
           </div>
         </div>
@@ -454,7 +454,7 @@ export function InviteUserModal({
   );
 }
 
-export function InviteUserButton({
+export function RegisterUserButton({
   departments,
   roles,
   categories,
@@ -472,7 +472,7 @@ export function InviteUserButton({
         onClick={() => setOpen(true)}
         className={buttonClasses("primary", "sm")}
       >
-        Invite user
+        Register user
       </button>
       <InviteUserModal
         open={open}
@@ -484,3 +484,6 @@ export function InviteUserButton({
     </>
   );
 }
+
+export const RegisterUserModal = InviteUserModal;
+export const InviteUserButton = RegisterUserButton;

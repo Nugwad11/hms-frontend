@@ -1,3 +1,6 @@
+"use client";
+
+import { useState } from "react";
 import Link from "next/link";
 import { StatusBadge } from "@/components/ui/badge";
 import { buttonClasses } from "@/components/ui/button";
@@ -11,7 +14,7 @@ import {
   Th,
 } from "@/components/ui/panel";
 import { Meter } from "@/components/dashboard/queue";
-import { ewsBand } from "@/lib/ews";
+import { calculateEws, ewsBand } from "@/lib/ews";
 import {
   ageFrom,
   daysBetween,
@@ -19,88 +22,356 @@ import {
   formatDateTime,
   formatMoney,
 } from "@/lib/format";
-import {
-  TODAY,
-  admissionsFor,
-  antenatalFor,
-  bedFor,
-  claimsFor,
-  documentsFor,
-  encountersFor,
-  historyFor,
-  imagingFor,
-  labsFor,
-  marFor,
-  physioFor,
-  prescriptionsFor,
-  proceduresFor,
-  specialEventsFor,
-  tasksFor,
-  unbilledFor,
-  vitalsFor,
-} from "@/lib/mock-data";
-import type { Patient } from "@/lib/types";
+import type {
+  Admission,
+  AntenatalEnrollment,
+  Bed,
+  BillLine,
+  Claim,
+  ClinicalTask,
+  Encounter,
+  ImagingRequest,
+  LabRequest,
+  MarEntry,
+  MedicalHistoryEntry,
+  Patient,
+  PatientDocument,
+  PhysiotherapySession,
+  Prescription,
+  ProcedureRequest,
+  SpecialEvent,
+  VitalReading,
+} from "@/lib/types";
 
-/** Dispatches to the tab content. Each branch reads only the data it needs. */
-export function PatientProfile({ patient, tab }: { patient: Patient; tab: string }) {
-  switch (tab) {
-    case "encounters":
-      return <EncountersTab patient={patient} />;
-    case "vitals":
-      return <VitalsTab patient={patient} />;
-    case "clinical-tasks":
-      return <ClinicalTasksTab patient={patient} />;
-    case "mar":
-      return <MarTab patient={patient} />;
-    case "lab":
-      return <LabTab patient={patient} />;
-    case "imaging":
-      return <ImagingTab patient={patient} />;
-    case "regimen":
-      return <RegimenTab patient={patient} />;
-    case "billing":
-      return <BillingTab patient={patient} />;
-    case "history":
-      return <HistoryTab patient={patient} />;
-    case "allergens":
-      return <AllergensTab patient={patient} />;
-    case "antenatal":
-      return <AntenatalTab patient={patient} />;
-    case "physiotherapy":
-      return <PhysiotherapyTab patient={patient} />;
-    case "documents":
-      return <DocumentsTab patient={patient} />;
-    default:
-      return <OverviewTab patient={patient} />;
-  }
+import {
+  AllergyModal,
+  CollectVitalsModal,
+  EditPatientModal,
+  PayOutstandingModal,
+} from "@/components/dashboard/patient-action-modals";
+import {
+  AddMarModal,
+  AddMedicalHistoryModal,
+  AntenatalEnrollmentModal,
+  BookPhysiotherapyModal,
+  NewImagingRequestModal,
+  NewLabRequestModal,
+  NewPrescriptionModal,
+  RecordSpecialEventModal,
+  ScheduleClinicalTaskModal,
+  StartPatientEncounterModal,
+  UploadDocumentModal,
+} from "@/components/dashboard/patient-profile-modals";
+
+const TODAY = new Date().toISOString().slice(0, 10);
+
+export interface PatientProfileProps {
+  patient: Patient;
+  tab: string;
+  encounters: Encounter[];
+  vitals: VitalReading[];
+  clinicalTasks: ClinicalTask[];
+  specialEvents: SpecialEvent[];
+  marEntries: MarEntry[];
+  labs: LabRequest[];
+  imaging: ImagingRequest[];
+  prescriptions: Prescription[];
+  billLines: BillLine[];
+  claims: Claim[];
+  medicalHistory: MedicalHistoryEntry[];
+  antenatal: AntenatalEnrollment | null;
+  physiotherapy: PhysiotherapySession[];
+  documents: PatientDocument[];
+  beds: Bed[];
+  admissions: Admission[];
+  procedures: ProcedureRequest[];
+}
+
+/** Dispatches to the tab content with real data and interactive modals. */
+export function PatientProfile(props: PatientProfileProps) {
+  const { tab } = props;
+
+  // Global modal state accessible across tabs
+  const [openEncounterModal, setOpenEncounterModal] = useState(false);
+  const [openVitalsModal, setOpenVitalsModal] = useState(false);
+  const [openTaskModal, setOpenTaskModal] = useState(false);
+  const [openEventModal, setOpenEventModal] = useState(false);
+  const [openMarModal, setOpenMarModal] = useState(false);
+  const [openLabModal, setOpenLabModal] = useState(false);
+  const [openImagingModal, setOpenImagingModal] = useState(false);
+  const [openRxModal, setOpenRxModal] = useState(false);
+  const [openHistoryModal, setOpenHistoryModal] = useState(false);
+  const [openAllergenModal, setOpenAllergenModal] = useState(false);
+  const [openAntenatalModal, setOpenAntenatalModal] = useState(false);
+  const [openPhysioModal, setOpenPhysioModal] = useState(false);
+  const [openDocumentModal, setOpenDocumentModal] = useState(false);
+  const [openEditPatientModal, setOpenEditPatientModal] = useState(false);
+  const [openPaymentModal, setOpenPaymentModal] = useState(false);
+
+  return (
+    <>
+      {(() => {
+        switch (tab) {
+          case "encounters":
+            return (
+              <EncountersTab
+                {...props}
+                onStartEncounter={() => setOpenEncounterModal(true)}
+              />
+            );
+          case "vitals":
+            return (
+              <VitalsTab
+                {...props}
+                onRecordVitals={() => setOpenVitalsModal(true)}
+              />
+            );
+          case "clinical-tasks":
+            return (
+              <ClinicalTasksTab
+                {...props}
+                onScheduleTask={() => setOpenTaskModal(true)}
+                onRecordEvent={() => setOpenEventModal(true)}
+              />
+            );
+          case "mar":
+            return (
+              <MarTab
+                {...props}
+                onAddMar={() => setOpenMarModal(true)}
+              />
+            );
+          case "lab":
+            return (
+              <LabTab
+                {...props}
+                onNewLab={() => setOpenLabModal(true)}
+              />
+            );
+          case "imaging":
+            return (
+              <ImagingTab
+                {...props}
+                onNewImaging={() => setOpenImagingModal(true)}
+              />
+            );
+          case "regimen":
+            return (
+              <RegimenTab
+                {...props}
+                onNewPrescription={() => setOpenRxModal(true)}
+              />
+            );
+          case "billing":
+            return (
+              <BillingTab
+                {...props}
+                onPayBalance={() => setOpenPaymentModal(true)}
+              />
+            );
+          case "history":
+            return (
+              <HistoryTab
+                {...props}
+                onAddCondition={() => setOpenHistoryModal(true)}
+              />
+            );
+          case "allergens":
+            return (
+              <AllergensTab
+                {...props}
+                onAddAllergen={() => setOpenAllergenModal(true)}
+              />
+            );
+          case "antenatal":
+            return (
+              <AntenatalTab
+                {...props}
+                onEnrollOrUpdate={() => setOpenAntenatalModal(true)}
+              />
+            );
+          case "physiotherapy":
+            return (
+              <PhysiotherapyTab
+                {...props}
+                onBookSession={() => setOpenPhysioModal(true)}
+              />
+            );
+          case "documents":
+            return (
+              <DocumentsTab
+                {...props}
+                onUploadDocument={() => setOpenDocumentModal(true)}
+              />
+            );
+          default:
+            return (
+              <OverviewTab
+                {...props}
+                onStartEncounter={() => setOpenEncounterModal(true)}
+                onRecordVitals={() => setOpenVitalsModal(true)}
+                onEditDetails={() => setOpenEditPatientModal(true)}
+              />
+            );
+        }
+      })()}
+
+      {/* Interactive Modals */}
+      <StartPatientEncounterModal
+        open={openEncounterModal}
+        onClose={() => setOpenEncounterModal(false)}
+        patient={props.patient}
+      />
+      <CollectVitalsModal
+        open={openVitalsModal}
+        onClose={() => setOpenVitalsModal(false)}
+        patient={props.patient}
+      />
+      <ScheduleClinicalTaskModal
+        open={openTaskModal}
+        onClose={() => setOpenTaskModal(false)}
+        patient={props.patient}
+      />
+      <RecordSpecialEventModal
+        open={openEventModal}
+        onClose={() => setOpenEventModal(false)}
+        patient={props.patient}
+      />
+      <AddMarModal
+        open={openMarModal}
+        onClose={() => setOpenMarModal(false)}
+        patient={props.patient}
+      />
+      <NewLabRequestModal
+        open={openLabModal}
+        onClose={() => setOpenLabModal(false)}
+        patient={props.patient}
+      />
+      <NewImagingRequestModal
+        open={openImagingModal}
+        onClose={() => setOpenImagingModal(false)}
+        patient={props.patient}
+      />
+      <NewPrescriptionModal
+        open={openRxModal}
+        onClose={() => setOpenRxModal(false)}
+        patient={props.patient}
+      />
+      <AddMedicalHistoryModal
+        open={openHistoryModal}
+        onClose={() => setOpenHistoryModal(false)}
+        patient={props.patient}
+      />
+      <AllergyModal
+        open={openAllergenModal}
+        onClose={() => setOpenAllergenModal(false)}
+        patient={props.patient}
+      />
+      <AntenatalEnrollmentModal
+        open={openAntenatalModal}
+        onClose={() => setOpenAntenatalModal(false)}
+        patient={props.patient}
+      />
+      <BookPhysiotherapyModal
+        open={openPhysioModal}
+        onClose={() => setOpenPhysioModal(false)}
+        patient={props.patient}
+      />
+      <UploadDocumentModal
+        open={openDocumentModal}
+        onClose={() => setOpenDocumentModal(false)}
+        patient={props.patient}
+      />
+      <EditPatientModal
+        open={openEditPatientModal}
+        onClose={() => setOpenEditPatientModal(false)}
+        patient={props.patient}
+      />
+      <PayOutstandingModal
+        open={openPaymentModal}
+        onClose={() => setOpenPaymentModal(false)}
+        patient={props.patient}
+      />
+    </>
+  );
 }
 
 const Stack = ({ children }: { children: React.ReactNode }) => (
   <div className="space-y-6">{children}</div>
 );
 
-function NoRecords({ what }: { what: string }) {
+function NoRecords({
+  what,
+  action,
+  onAction,
+}: {
+  what: string;
+  action?: string;
+  onAction?: () => void;
+}) {
   return (
     <Panel>
-      <EmptyState title={`No ${what} recorded`} />
+      <div className="flex flex-col items-center justify-center p-12 text-center">
+        <EmptyState title={`No ${what} recorded`} />
+        {action && onAction && (
+          <div className="mt-4">
+            <button
+              type="button"
+              onClick={onAction}
+              className={buttonClasses("primary", "sm")}
+            >
+              {action}
+            </button>
+          </div>
+        )}
+      </div>
     </Panel>
   );
 }
 
-/* ------------------------------------------------------------- overview */
+/* ───────────────────────────────────────────────────────────── 1. OVERVIEW */
 
-function OverviewTab({ patient }: { patient: Patient }) {
-  const bed = bedFor(patient.emrId);
-  const latest = vitalsFor(patient.emrId)[0];
-  const ews = latest ? ewsBand(scoreOf(latest)) : null;
-  const openRx = prescriptionsFor(patient.emrId).filter((p) => p.state === "Open");
-  const unbilled = unbilledFor(patient.emrId);
+function OverviewTab({
+  patient,
+  beds,
+  admissions,
+  vitals,
+  prescriptions,
+  labs,
+  imaging,
+  procedures,
+  billLines,
+  encounters,
+  onStartEncounter,
+  onRecordVitals,
+  onEditDetails,
+}: PatientProfileProps & {
+  onStartEncounter: () => void;
+  onRecordVitals: () => void;
+  onEditDetails: () => void;
+}) {
+  const bed = beds[0];
+  const latest = vitals[0];
+  const ews = latest ? ewsBand(safeEwsScore(latest)) : null;
+  const openRx = prescriptions.filter((p) => p.state === "Open");
+  const unbilled = billLines.filter((l) => !l.billed);
   const outstanding = unbilled.reduce((sum, line) => sum + line.amount, 0);
 
   return (
     <Stack>
       <Panel>
-        <PanelHeader title="Demographics and contact" />
+        <PanelHeader
+          title="Demographics and contact"
+          action={
+            <button
+              type="button"
+              onClick={onEditDetails}
+              className={buttonClasses("secondary", "sm")}
+            >
+              Edit demographics
+            </button>
+          }
+        />
         <div className="px-5 py-4">
           <DefinitionList
             columns={3}
@@ -125,7 +396,7 @@ function OverviewTab({ patient }: { patient: Patient }) {
             title="Current episode"
             description="Admission, bed assignment and responsible consultant."
           />
-          {bed || admissionsFor(patient.emrId).length > 0 ? (
+          {bed || admissions.length > 0 ? (
             <div className="px-5 py-4">
               <DefinitionList
                 items={[
@@ -157,7 +428,19 @@ function OverviewTab({ patient }: { patient: Patient }) {
         </Panel>
 
         <Panel>
-          <PanelHeader title="Latest observations" description="Most recent vitals reading." />
+          <PanelHeader
+            title="Latest observations"
+            description="Most recent vitals reading."
+            action={
+              <button
+                type="button"
+                onClick={onRecordVitals}
+                className={buttonClasses("secondary", "sm")}
+              >
+                Record
+              </button>
+            }
+          />
           <div className="px-5 py-4">
             {latest && ews ? (
               <>
@@ -171,7 +454,16 @@ function OverviewTab({ patient }: { patient: Patient }) {
                 </p>
               </>
             ) : (
-              <EmptyState title="No observations recorded" />
+              <div className="py-2 text-center">
+                <EmptyState title="No observations recorded" />
+                <button
+                  type="button"
+                  onClick={onRecordVitals}
+                  className={`mt-3 ${buttonClasses("primary", "sm")}`}
+                >
+                  Record first reading
+                </button>
+              </div>
             )}
           </div>
         </Panel>
@@ -185,21 +477,21 @@ function OverviewTab({ patient }: { patient: Patient }) {
               { label: "Prescriptions to fill", count: openRx.length, href: "?tab=regimen" },
               {
                 label: "Laboratory requests open",
-                count: labsFor(patient.emrId).filter(
+                count: labs.filter(
                   (l) => l.state !== "Approved" && l.state !== "Cancelled",
                 ).length,
                 href: "?tab=lab",
               },
               {
                 label: "Imaging requests open",
-                count: imagingFor(patient.emrId).filter(
+                count: imaging.filter(
                   (i) => i.state === "Open request" || i.state === "Awaiting",
                 ).length,
                 href: "?tab=imaging",
               },
               {
                 label: "Procedures not concluded",
-                count: proceduresFor(patient.emrId).filter(
+                count: procedures.filter(
                   (p) => p.status === "Open" || p.status === "Started",
                 ).length,
                 href: "?tab=encounters",
@@ -236,42 +528,58 @@ function OverviewTab({ patient }: { patient: Patient }) {
             title="Recent encounters"
             description="Latest clinical contacts."
             action={
-              <Link
-                href="?tab=encounters"
-                className="text-[0.8125rem] font-medium text-brand-700 underline-offset-2 hover:underline"
-              >
-                View all
-              </Link>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={onStartEncounter}
+                  className={buttonClasses("primary", "sm")}
+                >
+                  Start encounter
+                </button>
+                <Link
+                  href="?tab=encounters"
+                  className="text-[0.8125rem] font-medium text-brand-700 underline-offset-2 hover:underline ml-2"
+                >
+                  View all
+                </Link>
+              </div>
             }
           />
-          {encountersFor(patient.emrId).length === 0 ? (
-            <EmptyState title="No encounters recorded" />
+          {encounters.length === 0 ? (
+            <div className="py-6 text-center">
+              <EmptyState title="No encounters recorded" />
+              <button
+                type="button"
+                onClick={onStartEncounter}
+                className={`mt-3 ${buttonClasses("primary", "sm")}`}
+              >
+                Open first encounter
+              </button>
+            </div>
           ) : (
             <ul className="divide-y divide-line">
-              {encountersFor(patient.emrId)
-                .slice(0, 4)
-                .map((encounter) => (
-                  <li
-                    key={encounter.id}
-                    className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3"
-                  >
-                    <span className="font-mono text-[0.75rem] text-ink-faint">
-                      {encounter.id}
+              {encounters.slice(0, 4).map((encounter) => (
+                <li
+                  key={encounter.id}
+                  className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3"
+                >
+                  <span className="font-mono text-[0.75rem] text-ink-faint">
+                    {encounter.id}
+                  </span>
+                  <span className="text-[0.8125rem] text-ink-soft">
+                    {encounter.clinician} · {encounter.clinic}
+                  </span>
+                  {encounter.primaryDiagnosis && (
+                    <span className="text-[0.8125rem] text-ink">{encounter.primaryDiagnosis}</span>
+                  )}
+                  <span className="ml-auto flex items-center gap-2">
+                    <span className="text-[0.75rem] text-ink-faint">
+                      {formatDate(encounter.scheduledAt)}
                     </span>
-                    <span className="text-[0.8125rem] text-ink-soft">
-                      {encounter.clinician} · {encounter.clinic}
-                    </span>
-                    {encounter.primaryDiagnosis && (
-                      <span className="text-[0.8125rem] text-ink">{encounter.primaryDiagnosis}</span>
-                    )}
-                    <span className="ml-auto flex items-center gap-2">
-                      <span className="text-[0.75rem] text-ink-faint">
-                        {formatDate(encounter.scheduledAt)}
-                      </span>
-                      <StatusBadge status={encounter.state} />
-                    </span>
-                  </li>
-                ))}
+                    <StatusBadge status={encounter.state} />
+                  </span>
+                </li>
+              ))}
             </ul>
           )}
         </Panel>
@@ -280,21 +588,35 @@ function OverviewTab({ patient }: { patient: Patient }) {
   );
 }
 
-/* ----------------------------------------------------------- encounters */
+/* ─────────────────────────────────────────────────────────── 2. ENCOUNTERS */
 
-function EncountersTab({ patient }: { patient: Patient }) {
-  const rows = encountersFor(patient.emrId);
-  if (rows.length === 0) return <NoRecords what="encounters" />;
+function EncountersTab({
+  encounters,
+  onStartEncounter,
+}: PatientProfileProps & { onStartEncounter: () => void }) {
+  if (encounters.length === 0) {
+    return (
+      <NoRecords
+        what="encounters"
+        action="Start first encounter"
+        onAction={onStartEncounter}
+      />
+    );
+  }
 
   return (
     <Stack>
       <Panel>
         <PanelHeader
           title="Medical encounters"
-          count={rows.length}
+          count={encounters.length}
           description="Charting progress against the eleven-step clerking process."
           action={
-            <button type="button" className={buttonClasses("primary", "sm")}>
+            <button
+              type="button"
+              onClick={onStartEncounter}
+              className={buttonClasses("primary", "sm")}
+            >
               Start encounter
             </button>
           }
@@ -313,7 +635,7 @@ function EncountersTab({ patient }: { patient: Patient }) {
               </tr>
             </thead>
             <tbody>
-              {rows.map((encounter) => (
+              {encounters.map((encounter) => (
                 <tr key={encounter.id} className="hover:bg-canvas-alt/60">
                   <TdId>{encounter.id}</TdId>
                   <Td className="text-ink-soft">
@@ -322,13 +644,17 @@ function EncountersTab({ patient }: { patient: Patient }) {
                       {formatDateTime(encounter.scheduledAt)}
                     </span>
                   </Td>
-                  <Td className="whitespace-nowrap text-ink-soft">{encounter.clinician}</Td>
+                  <Td className="whitespace-nowrap text-ink-soft">
+                    {encounter.clinician || "Not assigned"}
+                  </Td>
                   <Td className="whitespace-nowrap text-ink-faint">{encounter.type}</Td>
                   <Td>
                     {encounter.signedOff ? (
-                      <span className="text-[0.75rem] text-success-700">Signed &amp; closed</span>
+                      <span className="text-[0.75rem] text-success-700 font-medium">
+                        Signed &amp; closed
+                      </span>
                     ) : encounter.currentStep ? (
-                      <span className="text-[0.75rem] text-ink-soft">
+                      <span className="text-[0.75rem] text-ink-soft font-medium">
                         Step {encounter.currentStep} of 11
                       </span>
                     ) : (
@@ -349,48 +675,17 @@ function EncountersTab({ patient }: { patient: Patient }) {
   );
 }
 
-/* ---------------------------------------------------------------- vitals */
+/* ─────────────────────────────────────────────────────────────── 3. VITALS */
 
-function scoreOf(reading: {
-  respiratoryRate: number;
-  oxygenSaturation: number;
-  temperature: number;
-  systolic: number;
-  diastolic: number;
-  pulse: number;
-  avpu: "A" | "V" | "P" | "U";
-}): number {
-  return (
-    (reading.respiratoryRate <= 8
-      ? 3
-      : reading.respiratoryRate <= 11
-        ? 1
-        : reading.respiratoryRate <= 20
-          ? 0
-          : reading.respiratoryRate <= 24
-            ? 2
-            : 3) +
-    (reading.oxygenSaturation <= 91 ? 3 : reading.oxygenSaturation <= 93 ? 2 : reading.oxygenSaturation <= 95 ? 1 : 0) +
-    (reading.systolic <= 90 ? 3 : reading.systolic <= 100 ? 2 : reading.systolic <= 110 ? 1 : reading.systolic <= 219 ? 0 : 3) +
-    (reading.pulse <= 40 ? 3 : reading.pulse <= 50 ? 1 : reading.pulse <= 90 ? 0 : reading.pulse <= 110 ? 1 : reading.pulse <= 130 ? 2 : 3) +
-    (reading.temperature <= 35 ? 3 : reading.temperature <= 36 ? 1 : reading.temperature <= 38 ? 0 : reading.temperature <= 39 ? 1 : 2) +
-    (reading.avpu === "A" ? 0 : 3)
-  );
+function safeEwsScore(reading: VitalReading): number {
+  try {
+    return calculateEws(reading);
+  } catch {
+    return 0;
+  }
 }
 
-function VitalGrid({
-  latest,
-}: {
-  latest: {
-    respiratoryRate: number;
-    oxygenSaturation: number;
-    temperature: number;
-    systolic: number;
-    diastolic: number;
-    pulse: number;
-    avpu: string;
-  };
-}) {
+function VitalGrid({ latest }: { latest: VitalReading }) {
   const items = [
     { label: "Respiratory rate", value: `${latest.respiratoryRate} /min` },
     { label: "Oxygen saturation", value: `${latest.oxygenSaturation}%` },
@@ -416,19 +711,33 @@ function VitalGrid({
   );
 }
 
-function VitalsTab({ patient }: { patient: Patient }) {
-  const rows = vitalsFor(patient.emrId);
-  if (rows.length === 0) return <NoRecords what="observations" />;
+function VitalsTab({
+  vitals,
+  onRecordVitals,
+}: PatientProfileProps & { onRecordVitals: () => void }) {
+  if (vitals.length === 0) {
+    return (
+      <NoRecords
+        what="observations"
+        action="Record first vitals reading"
+        onAction={onRecordVitals}
+      />
+    );
+  }
 
   return (
     <Stack>
       <Panel>
         <PanelHeader
           title="Vital signs and early warning score"
-          count={rows.length}
+          count={vitals.length}
           description="Respiratory rate, oxygen saturation, temperature, blood pressure, pulse and AVPU response."
           action={
-            <button type="button" className={buttonClasses("primary", "sm")}>
+            <button
+              type="button"
+              onClick={onRecordVitals}
+              className={buttonClasses("primary", "sm")}
+            >
               New reading
             </button>
           }
@@ -449,17 +758,19 @@ function VitalsTab({ patient }: { patient: Patient }) {
               </tr>
             </thead>
             <tbody>
-              {rows.map((reading) => {
-                const band = ewsBand(scoreOf(reading));
+              {vitals.map((reading) => {
+                const band = ewsBand(safeEwsScore(reading));
                 return (
                   <tr key={reading.id} className="hover:bg-canvas-alt/60">
                     <Td className="whitespace-nowrap text-ink-soft">
                       {formatDateTime(reading.recordedAt)}
                     </Td>
-                    <Td align="right" className="tabular-nums">{reading.respiratoryRate}</Td>
+                    <Td align="right" className="tabular-nums font-mono">
+                      {reading.respiratoryRate}
+                    </Td>
                     <Td
                       align="right"
-                      className={`tabular-nums ${
+                      className={`tabular-nums font-mono ${
                         reading.oxygenSaturation <= 93 ? "font-medium text-warn-700" : ""
                       }`}
                     >
@@ -467,7 +778,7 @@ function VitalsTab({ patient }: { patient: Patient }) {
                     </Td>
                     <Td
                       align="right"
-                      className={`tabular-nums ${
+                      className={`tabular-nums font-mono ${
                         reading.temperature >= 38.1 || reading.temperature <= 35
                           ? "font-medium text-warn-700"
                           : ""
@@ -475,13 +786,15 @@ function VitalsTab({ patient }: { patient: Patient }) {
                     >
                       {reading.temperature} °C
                     </Td>
-                    <Td align="right" className="tabular-nums">
+                    <Td align="right" className="tabular-nums font-mono">
                       {reading.systolic}/{reading.diastolic}
                     </Td>
                     <Td
                       align="right"
-                      className={`tabular-nums ${
-                        reading.pulse > 110 || reading.pulse <= 50 ? "font-medium text-warn-700" : ""
+                      className={`tabular-nums font-mono ${
+                        reading.pulse > 110 || reading.pulse <= 50
+                          ? "font-medium text-warn-700"
+                          : ""
                       }`}
                     >
                       {reading.pulse}
@@ -490,7 +803,9 @@ function VitalsTab({ patient }: { patient: Patient }) {
                     <Td>
                       <StatusBadge status={band.label}>{`${band.score}`}</StatusBadge>
                     </Td>
-                    <Td className="whitespace-nowrap text-ink-faint">{reading.recordedBy}</Td>
+                    <Td className="whitespace-nowrap text-ink-faint">
+                      {reading.recordedBy || "Staff"}
+                    </Td>
                   </tr>
                 );
               })}
@@ -502,29 +817,65 @@ function VitalsTab({ patient }: { patient: Patient }) {
   );
 }
 
-/* ------------------------------------------------------- clinical tasks */
+/* ─────────────────────────────────────────────────────── 4. CLINICAL TASKS */
 
-function ClinicalTasksTab({ patient }: { patient: Patient }) {
-  const rows = tasksFor(patient.emrId);
-  const events = specialEventsFor(patient.emrId);
-  if (rows.length === 0 && events.length === 0) {
-    return <NoRecords what="clinical tasks or special events" />;
+function ClinicalTasksTab({
+  clinicalTasks,
+  specialEvents,
+  onScheduleTask,
+  onRecordEvent,
+}: PatientProfileProps & {
+  onScheduleTask: () => void;
+  onRecordEvent: () => void;
+}) {
+  if (clinicalTasks.length === 0 && specialEvents.length === 0) {
+    return (
+      <Panel>
+        <div className="flex flex-col items-center justify-center p-12 text-center">
+          <EmptyState title="No clinical tasks or special events recorded" />
+          <div className="mt-4 flex gap-3">
+            <button
+              type="button"
+              onClick={onScheduleTask}
+              className={buttonClasses("primary", "sm")}
+            >
+              Schedule task
+            </button>
+            <button
+              type="button"
+              onClick={onRecordEvent}
+              className={buttonClasses("secondary", "sm")}
+            >
+              Record special event
+            </button>
+          </div>
+        </div>
+      </Panel>
+    );
   }
 
   return (
     <Stack>
-      {rows.length > 0 && (
-        <Panel>
-          <PanelHeader
-            title="Clinical tasks"
-            count={rows.length}
-            description="Observation tasks scheduled by category, interval and task count."
-            action={
-              <button type="button" className={buttonClasses("primary", "sm")}>
-                Schedule task
-              </button>
-            }
-          />
+      <Panel>
+        <PanelHeader
+          title="Clinical tasks"
+          count={clinicalTasks.length}
+          description="Observation tasks scheduled by category, interval and task count."
+          action={
+            <button
+              type="button"
+              onClick={onScheduleTask}
+              className={buttonClasses("primary", "sm")}
+            >
+              Schedule task
+            </button>
+          }
+        />
+        {clinicalTasks.length === 0 ? (
+          <div className="py-8 text-center text-ink-faint text-[0.8125rem]">
+            No clinical tasks currently scheduled.
+          </div>
+        ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[48rem] border-collapse text-left text-[0.8125rem]">
               <thead>
@@ -539,11 +890,11 @@ function ClinicalTasksTab({ patient }: { patient: Patient }) {
                 </tr>
               </thead>
               <tbody>
-                {rows.map((task) => (
+                {clinicalTasks.map((task) => (
                   <tr key={task.id} className="hover:bg-canvas-alt/60">
                     <Td className="font-medium text-ink">{task.category}</Td>
                     <Td className="text-ink-soft">{task.interval}</Td>
-                    <Td align="right" className="tabular-nums text-ink-soft">
+                    <Td align="right" className="tabular-nums text-ink-soft font-mono">
                       {task.completedCount}/{task.taskCount}
                     </Td>
                     <Td className="min-w-[8rem]">
@@ -565,20 +916,31 @@ function ClinicalTasksTab({ patient }: { patient: Patient }) {
               </tbody>
             </table>
           </div>
-        </Panel>
-      )}
+        )}
+      </Panel>
 
       <Panel>
         <PanelHeader
           title="Special events"
-          count={events.length}
+          count={specialEvents.length}
           description="Nursing observations recorded outside the scheduled task list."
+          action={
+            <button
+              type="button"
+              onClick={onRecordEvent}
+              className={buttonClasses("secondary", "sm")}
+            >
+              Record special event
+            </button>
+          }
         />
-        {events.length === 0 ? (
-          <NoRecords what="special events" />
+        {specialEvents.length === 0 ? (
+          <div className="py-8 text-center text-ink-faint text-[0.8125rem]">
+            No special events recorded.
+          </div>
         ) : (
           <ul className="divide-y divide-line">
-            {events.map((event) => (
+            {specialEvents.map((event) => (
               <li key={event.id} className="px-5 py-3.5">
                 <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
                   <p className="text-[0.8125rem] font-medium text-ink">{event.title}</p>
@@ -596,19 +958,38 @@ function ClinicalTasksTab({ patient }: { patient: Patient }) {
   );
 }
 
-/* ------------------------------------------------------------------- MAR */
+/* ───────────────────────────────────────────────────────────── 5. MAR */
 
-function MarTab({ patient }: { patient: Patient }) {
-  const rows = marFor(patient.emrId);
-  if (rows.length === 0) return <NoRecords what="medication administration records" />;
+function MarTab({
+  marEntries,
+  onAddMar,
+}: PatientProfileProps & { onAddMar: () => void }) {
+  if (marEntries.length === 0) {
+    return (
+      <NoRecords
+        what="medication administration records"
+        action="Add first MAR entry"
+        onAction={onAddMar}
+      />
+    );
+  }
 
   return (
     <Stack>
       <Panel>
         <PanelHeader
           title="Medication administration record"
-          count={rows.length}
+          count={marEntries.length}
           description="Each dose is marked administered or not administered; as-needed drugs can be repeated."
+          action={
+            <button
+              type="button"
+              onClick={onAddMar}
+              className={buttonClasses("primary", "sm")}
+            >
+              Add MAR entry
+            </button>
+          }
         />
         <div className="overflow-x-auto">
           <table className="w-full min-w-[48rem] border-collapse text-left text-[0.8125rem]">
@@ -625,12 +1006,12 @@ function MarTab({ patient }: { patient: Patient }) {
               </tr>
             </thead>
             <tbody>
-              {rows.map((entry) => (
+              {marEntries.map((entry) => (
                 <tr key={entry.id} className="hover:bg-canvas-alt/60">
                   <Td className="font-medium text-ink">
                     {entry.drug} {entry.strength}
                     {entry.prn && (
-                      <span className="ml-1.5 text-[0.6875rem] font-normal text-ink-faint">
+                      <span className="ml-1.5 inline-block rounded bg-canvas-alt px-1 py-0.5 text-[0.6875rem] font-normal text-ink-faint ring-1 ring-inset ring-line">
                         PRN
                       </span>
                     )}
@@ -640,7 +1021,7 @@ function MarTab({ patient }: { patient: Patient }) {
                   <Td className="whitespace-nowrap text-ink-faint">
                     {formatDateTime(entry.dueAt)}
                   </Td>
-                  <Td align="right" className="tabular-nums text-ink-soft">
+                  <Td align="right" className="tabular-nums font-mono text-ink-soft">
                     {entry.timesGiven}
                   </Td>
                   <Td className="text-ink">{entry.doseGiven ?? "—"}</Td>
@@ -658,32 +1039,56 @@ function MarTab({ patient }: { patient: Patient }) {
   );
 }
 
-/* ------------------------------------------------------------- laboratory */
+/* ───────────────────────────────────────────────────────────── 6. LAB */
 
-function LabTab({ patient }: { patient: Patient }) {
-  const rows = labsFor(patient.emrId);
-  if (rows.length === 0) return <NoRecords what="laboratory requests" />;
+function LabTab({
+  labs,
+  onNewLab,
+}: PatientProfileProps & { onNewLab: () => void }) {
+  if (labs.length === 0) {
+    return (
+      <NoRecords
+        what="laboratory requests"
+        action="New lab request"
+        onAction={onNewLab}
+      />
+    );
+  }
 
   return (
     <Stack>
-      {rows.map((request) => (
+      <div className="flex justify-end">
+        <button
+          type="button"
+          onClick={onNewLab}
+          className={buttonClasses("primary", "sm")}
+        >
+          New lab request
+        </button>
+      </div>
+
+      {labs.map((request) => (
         <Panel key={request.id}>
           <PanelHeader
             title={
               <span className="flex flex-wrap items-center gap-2">
                 {request.testName}
                 {request.panel && (
-                  <span className="text-[0.8125rem] font-normal text-ink-faint">{request.panel}</span>
+                  <span className="text-[0.8125rem] font-normal text-ink-faint">
+                    ({request.panel})
+                  </span>
                 )}
               </span>
             }
             action={
-              <>
+              <div className="flex items-center gap-2">
                 <StatusBadge status={request.priority} />
                 <StatusBadge status={request.state} />
-              </>
+              </div>
             }
-            description={`${request.id} · ${request.businessUnit} · ordered ${formatDateTime(request.requestedAt)} via ${request.orderedVia}`}
+            description={`${request.id} · ${request.businessUnit} · ordered ${formatDateTime(
+              request.requestedAt,
+            )} via ${request.orderedVia}`}
           />
 
           <div className="px-5 py-4">
@@ -729,7 +1134,7 @@ function LabTab({ patient }: { patient: Patient }) {
                     {request.result.map((line) => (
                       <tr key={line.test}>
                         <Td className="text-ink">{line.test}</Td>
-                        <Td align="right" className="font-medium tabular-nums text-ink">
+                        <Td align="right" className="font-medium tabular-nums font-mono text-ink">
                           {line.value}
                         </Td>
                         <Td className="text-ink-soft">{line.unit || "—"}</Td>
@@ -750,20 +1155,42 @@ function LabTab({ patient }: { patient: Patient }) {
   );
 }
 
-/* --------------------------------------------------------------- imaging */
+/* ───────────────────────────────────────────────────────── 7. IMAGING */
 
-function ImagingTab({ patient }: { patient: Patient }) {
-  const rows = imagingFor(patient.emrId);
-  if (rows.length === 0) return <NoRecords what="imaging requests" />;
+function ImagingTab({
+  imaging,
+  onNewImaging,
+}: PatientProfileProps & { onNewImaging: () => void }) {
+  if (imaging.length === 0) {
+    return (
+      <NoRecords
+        what="imaging requests"
+        action="New imaging request"
+        onAction={onNewImaging}
+      />
+    );
+  }
 
   return (
     <Stack>
-      {rows.map((request) => (
+      <div className="flex justify-end">
+        <button
+          type="button"
+          onClick={onNewImaging}
+          className={buttonClasses("primary", "sm")}
+        >
+          New imaging request
+        </button>
+      </div>
+
+      {imaging.map((request) => (
         <Panel key={request.id}>
           <PanelHeader
             title={request.investigation}
             action={<StatusBadge status={request.state} />}
-            description={`${request.id} · ${request.businessUnit} · requested ${formatDateTime(request.requestedAt)} via ${request.orderedVia}`}
+            description={`${request.id} · ${request.businessUnit} · requested ${formatDateTime(
+              request.requestedAt,
+            )} via ${request.orderedVia}`}
           />
           <div className="px-5 py-4">
             <DefinitionList
@@ -803,15 +1230,35 @@ function ImagingTab({ patient }: { patient: Patient }) {
   );
 }
 
-/* --------------------------------------------------------------- regimen */
+/* ───────────────────────────────────────────────────────── 8. REGIMEN */
 
-function RegimenTab({ patient }: { patient: Patient }) {
-  const rows = prescriptionsFor(patient.emrId);
-  if (rows.length === 0) return <NoRecords what="prescriptions" />;
+function RegimenTab({
+  prescriptions,
+  onNewPrescription,
+}: PatientProfileProps & { onNewPrescription: () => void }) {
+  if (prescriptions.length === 0) {
+    return (
+      <NoRecords
+        what="prescriptions"
+        action="Write first prescription"
+        onAction={onNewPrescription}
+      />
+    );
+  }
 
   return (
     <Stack>
-      {rows.map((prescription) => (
+      <div className="flex justify-end">
+        <button
+          type="button"
+          onClick={onNewPrescription}
+          className={buttonClasses("primary", "sm")}
+        >
+          New prescription
+        </button>
+      </div>
+
+      {prescriptions.map((prescription) => (
         <Panel key={prescription.id}>
           <PanelHeader
             title={
@@ -821,7 +1268,9 @@ function RegimenTab({ patient }: { patient: Patient }) {
                 <StatusBadge status={prescription.origin} />
               </span>
             }
-            description={`${prescription.id} · ${prescription.businessUnit} · written ${formatDateTime(prescription.writtenAt)} via ${prescription.writtenVia}`}
+            description={`${prescription.id} · ${prescription.businessUnit} · written ${formatDateTime(
+              prescription.writtenAt,
+            )} via ${prescription.writtenVia}`}
           />
 
           <div className="px-5 py-4">
@@ -852,7 +1301,7 @@ function RegimenTab({ patient }: { patient: Patient }) {
                       <Td className="whitespace-nowrap text-ink-soft">{line.strength}</Td>
                       <Td className="whitespace-nowrap text-ink-soft">{line.frequency}</Td>
                       <Td className="text-ink">{line.dose ?? "—"}</Td>
-                      <Td align="right" className="tabular-nums text-ink-soft">
+                      <Td align="right" className="tabular-nums font-mono text-ink-soft">
                         {line.durationDays}
                       </Td>
                       <Td className="text-ink-faint">{line.refillable ? "Yes" : "No"}</Td>
@@ -888,11 +1337,15 @@ function RegimenTab({ patient }: { patient: Patient }) {
   );
 }
 
-/* --------------------------------------------------------------- billing */
+/* ───────────────────────────────────────────────────────── 9. BILLING */
 
-function BillingTab({ patient }: { patient: Patient }) {
-  const claims = claimsFor(patient.emrId);
-  const unbilled = unbilledFor(patient.emrId);
+function BillingTab({
+  patient,
+  billLines,
+  claims,
+  onPayBalance,
+}: PatientProfileProps & { onPayBalance: () => void }) {
+  const unbilled = billLines.filter((l) => !l.billed);
   const creditUsed = patient.outstandingBalance;
   const creditAvailable = Math.max(0, patient.creditLimit - patient.outstandingBalance);
 
@@ -902,6 +1355,17 @@ function BillingTab({ patient }: { patient: Patient }) {
         <PanelHeader
           title="Billing profile"
           description={patient.billingProfile === "Insurance" ? "Insurance scheme" : "Private"}
+          action={
+            creditUsed > 0 && (
+              <button
+                type="button"
+                onClick={onPayBalance}
+                className={buttonClasses("primary", "sm")}
+              >
+                Pay balance
+              </button>
+            )
+          }
         />
         <div className="px-5 py-4">
           <DefinitionList
@@ -959,7 +1423,7 @@ function BillingTab({ patient }: { patient: Patient }) {
                     <Td className="whitespace-nowrap text-ink-faint">
                       {formatDateTime(line.orderedAt)}
                     </Td>
-                    <Td align="right" className="tabular-nums text-ink">
+                    <Td align="right" className="tabular-nums font-mono text-ink">
                       {formatMoney(line.amount)}
                     </Td>
                   </tr>
@@ -999,10 +1463,10 @@ function BillingTab({ patient }: { patient: Patient }) {
                     <Td className="whitespace-nowrap text-ink-faint">
                       {formatDate(claim.raisedAt)}
                     </Td>
-                    <Td align="right" className="tabular-nums text-ink-soft">
+                    <Td align="right" className="tabular-nums font-mono text-ink-soft">
                       {claim.lines}
                     </Td>
-                    <Td align="right" className="tabular-nums text-ink">
+                    <Td align="right" className="tabular-nums font-mono text-ink">
                       {formatMoney(claim.amount)}
                     </Td>
                     <Td>
@@ -1019,19 +1483,38 @@ function BillingTab({ patient }: { patient: Patient }) {
   );
 }
 
-/* ------------------------------------------------------- medical history */
+/* ───────────────────────────────────────────────── 10. MEDICAL HISTORY */
 
-function HistoryTab({ patient }: { patient: Patient }) {
-  const rows = historyFor(patient.emrId);
-  if (rows.length === 0) return <NoRecords what="medical history" />;
+function HistoryTab({
+  medicalHistory,
+  onAddCondition,
+}: PatientProfileProps & { onAddCondition: () => void }) {
+  if (medicalHistory.length === 0) {
+    return (
+      <NoRecords
+        what="medical history"
+        action="Add condition"
+        onAction={onAddCondition}
+      />
+    );
+  }
 
   return (
     <Stack>
       <Panel>
         <PanelHeader
           title="Medical history"
-          count={rows.length}
+          count={medicalHistory.length}
           description="Conditions recorded on the patient's history, with onset and current status."
+          action={
+            <button
+              type="button"
+              onClick={onAddCondition}
+              className={buttonClasses("primary", "sm")}
+            >
+              Add condition
+            </button>
+          }
         />
         <div className="overflow-x-auto">
           <table className="w-full min-w-[40rem] border-collapse text-left text-[0.8125rem]">
@@ -1044,7 +1527,7 @@ function HistoryTab({ patient }: { patient: Patient }) {
               </tr>
             </thead>
             <tbody>
-              {rows.map((entry) => (
+              {medicalHistory.map((entry) => (
                 <tr key={entry.id} className="hover:bg-canvas-alt/60">
                   <Td className="font-medium text-ink">{entry.condition}</Td>
                   <Td className="whitespace-nowrap text-ink-soft">{formatDate(entry.since)}</Td>
@@ -1058,16 +1541,24 @@ function HistoryTab({ patient }: { patient: Patient }) {
           </table>
         </div>
       </Panel>
-
-      </Stack>
+    </Stack>
   );
 }
 
-/* ------------------------------------------------------------- allergens */
+/* ─────────────────────────────────────────────────────── 11. ALLERGENS */
 
-function AllergensTab({ patient }: { patient: Patient }) {
+function AllergensTab({
+  patient,
+  onAddAllergen,
+}: PatientProfileProps & { onAddAllergen: () => void }) {
   if (patient.allergens.length === 0) {
-    return <NoRecords what="allergens" />;
+    return (
+      <NoRecords
+        what="allergens"
+        action="Add allergen"
+        onAction={onAddAllergen}
+      />
+    );
   }
 
   return (
@@ -1078,7 +1569,11 @@ function AllergensTab({ patient }: { patient: Patient }) {
           count={patient.allergens.length}
           description="Surfaced as an alert when a prescription is written or dispensed."
           action={
-            <button type="button" className={buttonClasses("primary", "sm")}>
+            <button
+              type="button"
+              onClick={onAddAllergen}
+              className={buttonClasses("primary", "sm")}
+            >
               Add allergen
             </button>
           }
@@ -1126,57 +1621,7 @@ function AllergensTab({ patient }: { patient: Patient }) {
   );
 }
 
-/* -------------------------------------------------------------- antenatal */
-
-function AntenatalTab({ patient }: { patient: Patient }) {
-  const enrollment = antenatalFor(patient.emrId);
-  if (!enrollment) return <NoRecords what="antenatal record" />;
-
-  return (
-    <Stack>
-      <Panel>
-        <PanelHeader
-          title="Antenatal record"
-          description={`Booked ${formatDate(enrollment.bookedAt)} · ${enrollment.reason.toLowerCase()} booking`}
-          action={
-            enrollment.reason === "Complication" ? (
-              <StatusBadge status="High risk">Complication</StatusBadge>
-            ) : (
-              <StatusBadge status="Low risk">Routine</StatusBadge>
-            )
-          }
-        />
-        <div className="px-5 py-4">
-          <DefinitionList
-            columns={3}
-            items={[
-              { label: "Obstetrician", value: enrollment.obstetrician },
-              { label: "LMP", value: enrollment.lmp ? formatDate(enrollment.lmp) : "Not recorded" },
-              { label: "LMP source", value: enrollment.lmpSource },
-              { label: "Expected delivery date", value: formatDate(enrollment.edd) },
-              {
-                label: "Gestation at booking",
-                value: enrollment.lmp ? gestationNote(enrollment.lmp, enrollment.bookedAt) : "—",
-              },
-              { label: "Package", value: enrollment.packagePlan ?? "—" },
-              { label: "Baby’s father", value: enrollment.fatherName },
-              { label: "Father’s phone", value: enrollment.fatherPhone },
-              { label: "Father’s blood group", value: enrollment.fatherBloodGroup ?? "—" },
-              { label: "Gravida", value: enrollment.gravida ?? "—" },
-              { label: "Para", value: enrollment.para ?? "—" },
-              { label: "Miscarriages", value: enrollment.miscarriages ?? "—" },
-            ]}
-          />
-          {enrollment.complicationNote && (
-            <p className="mt-4 rounded-lg bg-warn-50 px-3 py-2 text-[0.8125rem] leading-5 text-warn-700 ring-1 ring-inset ring-warn-200">
-              {enrollment.complicationNote}
-            </p>
-          )}
-        </div>
-      </Panel>
-    </Stack>
-  );
-}
+/* ─────────────────────────────────────────────────────── 12. ANTENATAL */
 
 function gestationNote(lmp: string, at: string): string {
   const days = daysBetween(lmp.slice(0, 10), at.slice(0, 10));
@@ -1185,19 +1630,107 @@ function gestationNote(lmp: string, at: string): string {
   return `${weeks} weeks ${days % 7} days`;
 }
 
-/* --------------------------------------------------------- physiotherapy */
+function AntenatalTab({
+  antenatal,
+  onEnrollOrUpdate,
+}: PatientProfileProps & { onEnrollOrUpdate: () => void }) {
+  if (!antenatal) {
+    return (
+      <NoRecords
+        what="antenatal record"
+        action="Enroll in antenatal care"
+        onAction={onEnrollOrUpdate}
+      />
+    );
+  }
 
-function PhysiotherapyTab({ patient }: { patient: Patient }) {
-  const rows = physioFor(patient.emrId);
-  if (rows.length === 0) return <NoRecords what="physiotherapy sessions" />;
+  return (
+    <Stack>
+      <Panel>
+        <PanelHeader
+          title="Antenatal record"
+          description={`Booked ${formatDate(antenatal.bookedAt)} · ${antenatal.reason.toLowerCase()} booking`}
+          action={
+            <div className="flex items-center gap-2">
+              {antenatal.reason === "Complication" ? (
+                <StatusBadge status="High risk">Complication</StatusBadge>
+              ) : (
+                <StatusBadge status="Low risk">Routine</StatusBadge>
+              )}
+              <button
+                type="button"
+                onClick={onEnrollOrUpdate}
+                className={buttonClasses("secondary", "sm")}
+              >
+                Update
+              </button>
+            </div>
+          }
+        />
+        <div className="px-5 py-4">
+          <DefinitionList
+            columns={3}
+            items={[
+              { label: "Obstetrician", value: antenatal.obstetrician },
+              { label: "LMP", value: antenatal.lmp ? formatDate(antenatal.lmp) : "Not recorded" },
+              { label: "LMP source", value: antenatal.lmpSource },
+              { label: "Expected delivery date", value: formatDate(antenatal.edd) },
+              {
+                label: "Gestation at booking",
+                value: antenatal.lmp ? gestationNote(antenatal.lmp, antenatal.bookedAt) : "—",
+              },
+              { label: "Package", value: antenatal.packagePlan ?? "—" },
+              { label: "Baby’s father", value: antenatal.fatherName },
+              { label: "Father’s phone", value: antenatal.fatherPhone },
+              { label: "Father’s blood group", value: antenatal.fatherBloodGroup ?? "—" },
+              { label: "Gravida", value: antenatal.gravida ?? "—" },
+              { label: "Para", value: antenatal.para ?? "—" },
+              { label: "Miscarriages", value: antenatal.miscarriages ?? "—" },
+            ]}
+          />
+          {antenatal.complicationNote && (
+            <p className="mt-4 rounded-lg bg-warn-50 px-3 py-2 text-[0.8125rem] leading-5 text-warn-700 ring-1 ring-inset ring-warn-200">
+              {antenatal.complicationNote}
+            </p>
+          )}
+        </div>
+      </Panel>
+    </Stack>
+  );
+}
+
+/* ────────────────────────────────────────────────── 13. PHYSIOTHERAPY */
+
+function PhysiotherapyTab({
+  physiotherapy,
+  onBookSession,
+}: PatientProfileProps & { onBookSession: () => void }) {
+  if (physiotherapy.length === 0) {
+    return (
+      <NoRecords
+        what="physiotherapy sessions"
+        action="Book first session"
+        onAction={onBookSession}
+      />
+    );
+  }
 
   return (
     <Stack>
       <Panel>
         <PanelHeader
           title="Physiotherapy"
-          count={rows.length}
+          count={physiotherapy.length}
           description="Booked sessions and sessions remaining."
+          action={
+            <button
+              type="button"
+              onClick={onBookSession}
+              className={buttonClasses("primary", "sm")}
+            >
+              Book session
+            </button>
+          }
         />
         <div className="overflow-x-auto">
           <table className="w-full min-w-[40rem] border-collapse text-left text-[0.8125rem]">
@@ -1210,13 +1743,13 @@ function PhysiotherapyTab({ patient }: { patient: Patient }) {
               </tr>
             </thead>
             <tbody>
-              {rows.map((session) => (
+              {physiotherapy.map((session) => (
                 <tr key={session.id}>
                   <TdId>{session.id}</TdId>
                   <Td className="whitespace-nowrap text-ink-soft">
                     {formatDateTime(session.bookedAt)}
                   </Td>
-                  <Td align="right" className="tabular-nums text-ink">
+                  <Td align="right" className="tabular-nums font-mono text-ink">
                     {session.sessionsAvailable}
                   </Td>
                   <Td className="max-w-[24rem] text-ink-faint">{session.notes ?? "—"}</Td>
@@ -1230,21 +1763,35 @@ function PhysiotherapyTab({ patient }: { patient: Patient }) {
   );
 }
 
-/* ------------------------------------------------------------- documents */
+/* ─────────────────────────────────────────────────────── 14. DOCUMENTS */
 
-function DocumentsTab({ patient }: { patient: Patient }) {
-  const rows = documentsFor(patient.emrId);
-  if (rows.length === 0) return <NoRecords what="documents" />;
+function DocumentsTab({
+  documents,
+  onUploadDocument,
+}: PatientProfileProps & { onUploadDocument: () => void }) {
+  if (documents.length === 0) {
+    return (
+      <NoRecords
+        what="documents"
+        action="New attachment"
+        onAction={onUploadDocument}
+      />
+    );
+  }
 
   return (
     <Stack>
       <Panel>
         <PanelHeader
           title="Documents"
-          count={rows.length}
+          count={documents.length}
           description="Attachments filed against the patient, by document category."
           action={
-            <button type="button" className={buttonClasses("primary", "sm")}>
+            <button
+              type="button"
+              onClick={onUploadDocument}
+              className={buttonClasses("primary", "sm")}
+            >
               New attachment
             </button>
           }
@@ -1260,7 +1807,7 @@ function DocumentsTab({ patient }: { patient: Patient }) {
               </tr>
             </thead>
             <tbody>
-              {rows.map((doc) => (
+              {documents.map((doc) => (
                 <tr key={doc.id} className="hover:bg-canvas-alt/60">
                   <Td>
                     <span className="block font-medium text-ink">{doc.title}</span>
@@ -1272,7 +1819,7 @@ function DocumentsTab({ patient }: { patient: Patient }) {
                   <Td className="whitespace-nowrap text-ink-faint">
                     {formatDateTime(doc.uploadedAt)} · {doc.uploadedBy}
                   </Td>
-                  <Td align="right" className="tabular-nums text-ink-soft">
+                  <Td align="right" className="tabular-nums font-mono text-ink-soft">
                     {doc.sizeKb} KB
                   </Td>
                 </tr>

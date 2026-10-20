@@ -7,6 +7,7 @@ import { EmptyState, Panel, PanelHeader, Td, Th } from "@/components/ui/panel";
 import { formatDate, formatDateTime, formatNumber } from "@/lib/format";
 import { serverApiFetch } from "@/lib/api-server";
 import { InviteUserButton } from "@/components/dashboard/invite-user-modal";
+import { BulkUploadUsersButton } from "@/components/dashboard/bulk-upload-users-modal";
 import { EditUserButton } from "@/components/dashboard/edit-user-modal";
 import type { DepartmentRecord } from "@/lib/departments";
 import type { UserCategoryRecord } from "@/lib/user-categories";
@@ -53,7 +54,7 @@ interface AdminUserRecord {
 }
 
 export const metadata: Metadata = {
-  title: "Users & invitations",
+  title: "Staff & Users",
 };
 
 export default async function AdminUsersPage({
@@ -92,8 +93,8 @@ export default async function AdminUsersPage({
     <div className="mx-auto max-w-[100rem] space-y-8">
       <PageHeader
         eyebrow="Administration"
-        title="Users & invitations"
-        description="Manage staff access, practice group assignments, and activation status for the current facility."
+        title="Staff & Users"
+        description="Manage hospital staff, departments, practice groups, and account status for the current facility."
         meta={
           <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
             <div className="text-sm text-ink-soft">
@@ -103,7 +104,7 @@ export default async function AdminUsersPage({
               <span className="font-medium text-ink">{formatNumber(activeCount)}</span> active
             </div>
             <div className="text-sm text-ink-soft">
-              <span className="font-medium text-ink">{formatNumber(pendingCount)}</span> pending
+              <span className="font-medium text-ink">{formatNumber(pendingCount)}</span> pending activation
             </div>
             <div className="text-sm text-ink-soft">
               <span className="font-medium text-ink">{formatNumber(suspendedCount)}</span> suspended
@@ -111,11 +112,18 @@ export default async function AdminUsersPage({
           </div>
         }
         actions={
-          <InviteUserButton
-            departments={departments}
-            roles={roles}
-            categories={categories}
-          />
+          <div className="flex flex-wrap items-center gap-2">
+            <BulkUploadUsersButton
+              departments={departments}
+              roles={roles}
+              categories={categories}
+            />
+            <InviteUserButton
+              departments={departments}
+              roles={roles}
+              categories={categories}
+            />
+          </div>
         }
       />
 
@@ -256,7 +264,7 @@ export default async function AdminUsersPage({
                         {user.status}
                       </StatusBadge>
                       {user.hasPendingInvitation && (
-                        <div className="mt-1 text-[0.6875rem] text-warn-700">Invitation pending</div>
+                        <div className="mt-1 text-[0.6875rem] text-warn-700">Pending password setup</div>
                       )}
                     </Td>
                     <Td className="whitespace-nowrap text-ink-soft">

@@ -2,10 +2,28 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { StatusBadge } from "@/components/ui/badge";
-import { buttonClasses } from "@/components/ui/button";
-import { Print } from "@/components/ui/icons";
 import { PatientProfile } from "./profile";
-import { getPatient } from "@/lib/patients";
+import { PatientHeaderActions } from "./header-actions";
+import {
+  getPatient,
+  getPatientAdmissions,
+  getPatientAntenatal,
+  getPatientBeds,
+  getPatientBillLines,
+  getPatientClaims,
+  getPatientClinicalTasks,
+  getPatientDocuments,
+  getPatientEncounters,
+  getPatientImaging,
+  getPatientLabs,
+  getPatientMar,
+  getPatientMedicalHistory,
+  getPatientPhysiotherapy,
+  getPatientPrescriptions,
+  getPatientProcedures,
+  getPatientSpecialEvents,
+  getPatientVitals,
+} from "@/lib/patients";
 import { ageFrom } from "@/lib/format";
 
 const TODAY = new Date().toISOString().slice(0, 10);
@@ -36,7 +54,47 @@ export default async function PatientProfilePage({
   const { tab } = await searchParams;
 
   const decoded = decodeURIComponent(emrId);
-  const patient = await getPatient(decoded);
+
+  const [
+    patient,
+    encounters,
+    vitals,
+    clinicalTasks,
+    specialEvents,
+    marEntries,
+    labs,
+    imaging,
+    prescriptions,
+    billLines,
+    claims,
+    medicalHistory,
+    antenatal,
+    physiotherapy,
+    documents,
+    beds,
+    admissions,
+    procedures,
+  ] = await Promise.all([
+    getPatient(decoded),
+    getPatientEncounters(decoded),
+    getPatientVitals(decoded),
+    getPatientClinicalTasks(decoded),
+    getPatientSpecialEvents(decoded),
+    getPatientMar(decoded),
+    getPatientLabs(decoded),
+    getPatientImaging(decoded),
+    getPatientPrescriptions(decoded),
+    getPatientBillLines(decoded),
+    getPatientClaims(decoded),
+    getPatientMedicalHistory(decoded),
+    getPatientAntenatal(decoded),
+    getPatientPhysiotherapy(decoded),
+    getPatientDocuments(decoded),
+    getPatientBeds(decoded),
+    getPatientAdmissions(decoded),
+    getPatientProcedures(decoded),
+  ]);
+
   if (!patient) notFound();
 
   const base = `/dashboard/patients/${encodeURIComponent(decoded)}`;
@@ -97,15 +155,7 @@ export default async function PatientProfilePage({
           </div>
         </div>
 
-        <div className="flex shrink-0 flex-wrap items-center gap-2">
-          <button type="button" className={buttonClasses("secondary", "sm")}>
-            <Print className="size-4" />
-            Print summary
-          </button>
-          <button type="button" className={buttonClasses("primary", "sm")}>
-            Update details
-          </button>
-        </div>
+        <PatientHeaderActions patient={patient} />
       </div>
 
       {/* ------------------------------------------------------------ tabs */}
@@ -134,7 +184,27 @@ export default async function PatientProfilePage({
         </nav>
       </div>
 
-      <PatientProfile patient={patient} tab={tab ?? "overview"} />
+      <PatientProfile
+        patient={patient}
+        tab={tab ?? "overview"}
+        encounters={encounters}
+        vitals={vitals}
+        clinicalTasks={clinicalTasks}
+        specialEvents={specialEvents}
+        marEntries={marEntries}
+        labs={labs}
+        imaging={imaging}
+        prescriptions={prescriptions}
+        billLines={billLines}
+        claims={claims}
+        medicalHistory={medicalHistory}
+        antenatal={antenatal}
+        physiotherapy={physiotherapy}
+        documents={documents}
+        beds={beds}
+        admissions={admissions}
+        procedures={procedures}
+      />
     </div>
   );
 }
