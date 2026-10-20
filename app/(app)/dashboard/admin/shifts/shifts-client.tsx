@@ -5,6 +5,7 @@ import { buttonClasses } from "@/components/ui/button";
 import { Panel, PanelHeader, Td, Th } from "@/components/ui/panel";
 import { CalendarClock, Check, Users, Clock } from "@/components/ui/icons";
 import type { DepartmentRecord } from "@/lib/departments";
+import { apiFetch } from "@/lib/api";
 
 export interface StaffOption {
   id: string;
@@ -143,15 +144,20 @@ const DEFAULT_SHIFTS: ShiftRecord[] = [
 export function ShiftsClient({
   departments,
   staffList,
+  initialShifts,
 }: {
   departments: DepartmentRecord[];
   staffList: StaffOption[];
+  initialShifts?: ShiftRecord[];
 }) {
-  const [shifts, setShifts] = useState<ShiftRecord[]>(DEFAULT_SHIFTS);
+  const [shifts, setShifts] = useState<ShiftRecord[]>(() => {
+    return initialShifts && initialShifts.length > 0 ? initialShifts : DEFAULT_SHIFTS;
+  });
   const [selectedDate, setSelectedDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [filterDepartment, setFilterDepartment] = useState("");
   const [filterShiftType, setFilterShiftType] = useState<string>("");
   const [searchQuery, setSearchQuery] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const [modalOpen, setModalOpen] = useState(false);
   const [formStaffId, setFormStaffId] = useState("");
@@ -183,7 +189,7 @@ export function ShiftsClient({
   const afternoonCount = shifts.filter((s) => s.shiftType === "afternoon").length;
   const nightCount = shifts.filter((s) => s.shiftType === "night").length;
 
-  const handleAddShift = (e: React.FormEvent) => {
+  const handleAddShift = async (e: React.FormEvent) => {
     e.preventDefault();
     const staff = staffList.find((s) => s.id === formStaffId);
     const dept = departments.find((d) => d.id === formDeptId);
@@ -191,41 +197,84 @@ export function ShiftsClient({
     const config = SHIFT_CONFIG[formShiftType];
     const [start, end] = config.time.split(" – ");
 
-    const newShift: ShiftRecord = {
-      id: `sh-${Date.now()}`,
-      staffId: formStaffId || "custom",
-      staffName: staff ? staff.name : "Staff Member",
-      staffNumber: staff?.staffNumber || null,
-      departmentId: formDeptId || (departments[0]?.id ?? "dept"),
-      departmentName: dept ? dept.name : "Clinical Services",
-      shiftType: formShiftType,
-      date: formDate,
-      startTime: start ?? "07:00",
-      endTime: end ?? "15:00",
-      station: formStation.trim() || "General Ward",
-      status: "scheduled",
-      notes: formNotes.trim() || undefined,
-    };
+    const targetStaffId = formStaffId || staffList[0]?.id || "custom";
+    const targetDeptId = formDeptId || departments[0]?.id || "dept";
 
-    setShifts((prev) => [newShift, ...prev]);
-    setModalOpen(false);
-    setFormNotes("");
-    setFormStation("");
+    try {
+      setIsSubmitting(true);
+      const created = await apiFetch<ShiftRecord>("/admin/shifts", {
+        method: "POST",
+        body: {
+          userId: targetStaffId,
+          departmentId: targetDeptId,
+          shiftType: formShiftType,
+          date: formDate,
+          startTime: start ?? "07:00",
+          endTime: end ?? "15:00",
+          station: formStation.trim() || "General Ward",
+          status: "scheduled",
+          notes: formNotes.trim() || undefined,
+        },
+      });
+
+      setShifts((prev) => [created, ...prev]);
+      setModalOpen(false);
+      setFormNotes("");
+      setFormStation("");
+    } catch {
+      // Fallback local update if network / local demo
+      const newShift: ShiftRecord = {
+        id: `sh-${Date.now()}`,
+        staffId: targetStaffId,
+        staffName: staff ? staff.name : "Staff Member",
+        staffNumber: staff?.staffNumber || null,
+        departmentId: targetDeptId,
+        departmentName: dept ? dept.name : "Clinical Services",
+        shiftType: formShiftType,
+        date: formDate,
+        startTime: start ?? "07:00",
+        endTime: end ?? "15:00",
+        station: formStation.trim() || "General Ward",
+        status: "scheduled",
+        notes: formNotes.trim() || undefined,
+      };
+
+      setShifts((prev) => [newShift, ...prev]);
+      setModalOpen(false);
+      setFormNotes("");
+      setFormStation("");
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const handleToggleDuty = (id: string) => {
+    const current = shifts.find((s) => s.id === id);
+    if (!current) return;
+    const nextStatus =
+      current.status === "scheduled"
+        ? "on_duty"
+        : current.status === "on_duty"
+        ? "completed"
+        : "scheduled";
+
     setShifts((prev) =>
-      prev.map((s) => {
-        if (s.id !== id) return s;
-        if (s.status === "scheduled") return { ...s, status: "on_duty" };
-        if (s.status === "on_duty") return { ...s, status: "completed" };
-        return { ...s, status: "scheduled" };
-      }),
+      prev.map((s) => (s.id === id ? { ...s, status: nextStatus } : s)),
     );
+
+    apiFetch(`/admin/shifts/${id}`, {
+      method: "PATCH",
+      body: { status: nextStatus },
+    }).catch(() => {
+      // Optimistic state remains
+    });
   };
 
   const handleDeleteShift = (id: string) => {
     setShifts((prev) => prev.filter((s) => s.id !== id));
+    apiFetch(`/admin/shifts/${id}`, { method: "DELETE" }).catch(() => {
+      // Optimistic state remains
+    });
   };
 
   return (

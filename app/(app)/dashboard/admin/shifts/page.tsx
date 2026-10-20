@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { PageHeader } from "@/components/dashboard/page-header";
 import { serverApiFetch } from "@/lib/api-server";
-import { ShiftsClient, type StaffOption } from "./shifts-client";
+import { ShiftsClient, type ShiftRecord, type StaffOption } from "./shifts-client";
 import type { DepartmentRecord } from "@/lib/departments";
 
 export const metadata: Metadata = {
@@ -19,9 +19,10 @@ interface AdminUserSummary {
 }
 
 export default async function AdminShiftsPage() {
-  const [departments, users] = await Promise.all([
+  const [departments, users, shifts] = await Promise.all([
     serverApiFetch<DepartmentRecord[]>("/admin/departments").catch(() => []),
     serverApiFetch<AdminUserSummary[]>("/admin/users?limit=100").catch(() => []),
+    serverApiFetch<ShiftRecord[]>("/admin/shifts").catch(() => []),
   ]);
 
   const staffList: StaffOption[] = users.map((u) => ({
@@ -43,6 +44,7 @@ export default async function AdminShiftsPage() {
       <ShiftsClient
         departments={departments}
         staffList={staffList}
+        initialShifts={shifts}
       />
     </div>
   );

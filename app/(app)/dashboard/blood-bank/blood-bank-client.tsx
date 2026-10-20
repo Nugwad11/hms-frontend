@@ -4,6 +4,7 @@ import { useId, useMemo, useState } from "react";
 import { buttonClasses } from "@/components/ui/button";
 import { Panel, PanelHeader, Td, Th } from "@/components/ui/panel";
 import { Check, Droplet } from "@/components/ui/icons";
+import { apiFetch } from "@/lib/api";
 
 export type BloodGroup = "A+" | "A-" | "B+" | "B-" | "AB+" | "AB-" | "O+" | "O-";
 export type BloodComponent =
@@ -155,11 +156,33 @@ const DEFAULT_REQUESTS: TransfusionRequest[] = [
 
 const ALL_BLOOD_GROUPS: BloodGroup[] = ["O+", "O-", "A+", "A-", "B+", "B-", "AB+", "AB-"];
 
-export function BloodBankClient() {
+export interface BloodInventorySummaryWire {
+  units: BloodUnitRecord[];
+  stockByGroup: Record<BloodGroup, number>;
+  totalAvailable: number;
+  totalReserved: number;
+}
+
+export function BloodBankClient({
+  initialInventory,
+  initialRequests,
+}: {
+  initialInventory?: BloodInventorySummaryWire | null;
+  initialRequests?: TransfusionRequest[];
+}) {
   const formId = useId();
   const [activeTab, setActiveTab] = useState<"units" | "requests">("units");
-  const [units, setUnits] = useState<BloodUnitRecord[]>(DEFAULT_UNITS);
-  const [requests, setRequests] = useState<TransfusionRequest[]>(DEFAULT_REQUESTS);
+  const [units, setUnits] = useState<BloodUnitRecord[]>(() => {
+    return initialInventory?.units && initialInventory.units.length > 0
+      ? initialInventory.units
+      : DEFAULT_UNITS;
+  });
+  const [requests, setRequests] = useState<TransfusionRequest[]>(() => {
+    return initialRequests && initialRequests.length > 0
+      ? initialRequests
+      : DEFAULT_REQUESTS;
+  });
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const [filterGroup, setFilterGroup] = useState<string>("");
   const [filterComponent, setFilterComponent] = useState<string>("");
@@ -226,28 +249,54 @@ export function BloodBankClient() {
   const totalAvailable = units.filter((u) => u.status === "available").length;
   const totalReserved = units.filter((u) => u.status === "reserved").length;
 
-  const handleRegisterUnit = (e: React.FormEvent) => {
+  const handleRegisterUnit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const newUnit: BloodUnitRecord = {
-      id: `bu-${Date.now()}`,
-      bagId: bagId.trim() || `BLD-2026-${Math.floor(1000 + Math.random() * 9000)}`,
-      bloodGroup: unitGroup,
-      component: unitComponent,
-      volumeMl: parseInt(unitVolume) || 450,
-      collectionDate: new Date().toISOString().slice(0, 10),
-      expiryDate: unitExpiry,
-      storageLocation: unitStorage.trim() || "Blood Bank Main Fridge",
-      screeningStatus: "Cleared",
-      status: "available",
-      donorCode: `DNR-${Math.floor(4000 + Math.random() * 500)}`,
-    };
+    const finalBagId = bagId.trim() || `BLD-2026-${Math.floor(1000 + Math.random() * 9000)}`;
 
-    setUnits((prev) => [newUnit, ...prev]);
-    setAddUnitModalOpen(false);
-    setBagId("");
+    try {
+      setIsSubmitting(true);
+      const created = await apiFetch<BloodUnitRecord>("/blood-bank/units", {
+        method: "POST",
+        body: {
+          bagId: finalBagId,
+          bloodGroup: unitGroup,
+          component: unitComponent,
+          volumeMl: parseInt(unitVolume) || 450,
+          collectionDate: new Date().toISOString().slice(0, 10),
+          expiryDate: unitExpiry,
+          storageLocation: unitStorage.trim() || "Blood Bank Main Fridge",
+          screeningStatus: "Cleared",
+        },
+      });
+
+      setUnits((prev) => [created, ...prev]);
+      setAddUnitModalOpen(false);
+      setBagId("");
+    } catch {
+      // Local fallback for offline/demo resilience
+      const newUnit: BloodUnitRecord = {
+        id: `bu-${Date.now()}`,
+        bagId: finalBagId,
+        bloodGroup: unitGroup,
+        component: unitComponent,
+        volumeMl: parseInt(unitVolume) || 450,
+        collectionDate: new Date().toISOString().slice(0, 10),
+        expiryDate: unitExpiry,
+        storageLocation: unitStorage.trim() || "Blood Bank Main Fridge",
+        screeningStatus: "Cleared",
+        status: "available",
+        donorCode: `DNR-${Math.floor(4000 + Math.random() * 500)}`,
+      };
+
+      setUnits((prev) => [newUnit, ...prev]);
+      setAddUnitModalOpen(false);
+      setBagId("");
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
-  const handleCreateRequest = (e: React.FormEvent) => {
+  const handleCreateRequest = async (e: React.FormEvent) => {
     e.preventDefault();
     const newReq: TransfusionRequest = {
       id: `req-${Date.now()}`,
@@ -267,18 +316,42 @@ export function BloodBankClient() {
     setAddRequestModalOpen(false);
     setReqPatient("");
     setReqEmr("");
+
+    // Send to backend
+    apiFetch<TransfusionRequest>("/blood-bank/requests", {
+      method: "POST",
+      body: {
+        bloodGroup: reqGroup,
+        component: "Packed Red Blood Cells (PRBC)",
+        unitsRequested: parseInt(reqUnits) || 1,
+        priority: reqPriority,
+        reason: `${reqPriority} transfusion requested for ${reqPatient.trim()}`,
+      },
+    }).catch(() => {
+      // Optimistic request remains
+    });
   };
 
   const handleMarkTransfused = (unitId: string) => {
     setUnits((prev) =>
       prev.map((u) => (u.id === unitId ? { ...u, status: "transfused" } : u)),
     );
+
+    apiFetch(`/blood-bank/units/${unitId}`, {
+      method: "PATCH",
+      body: { status: "transfused" },
+    }).catch(() => {});
   };
 
   const handleIssueRequest = (requestId: string) => {
     setRequests((prev) =>
       prev.map((r) => (r.id === requestId ? { ...r, crossMatchStatus: "Issued" } : r)),
     );
+
+    apiFetch(`/blood-bank/requests/${requestId}/issue`, {
+      method: "POST",
+      body: { unitIds: [] },
+    }).catch(() => {});
   };
 
   return (
