@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { buttonClasses } from "@/components/ui/button";
 import { Panel, PanelHeader, Td, Th } from "@/components/ui/panel";
 import { CalendarClock, Check, Users, Clock } from "@/components/ui/icons";
@@ -63,84 +63,6 @@ const SHIFT_CONFIG: Record<
   },
 };
 
-const DEFAULT_SHIFTS: ShiftRecord[] = [
-  {
-    id: "sh-1",
-    staffId: "u-1",
-    staffName: "Dr. Amina Bello",
-    staffNumber: "STF-0001",
-    departmentId: "d-1",
-    departmentName: "Emergency",
-    shiftType: "morning",
-    date: new Date().toISOString().slice(0, 10),
-    startTime: "07:00",
-    endTime: "15:00",
-    station: "Trauma Resuscitation Bay",
-    status: "on_duty",
-    notes: "Shift Lead / Attending",
-  },
-  {
-    id: "sh-2",
-    staffId: "u-2",
-    staffName: "Pharm. Chidi Okonkwo",
-    staffNumber: "STF-0002",
-    departmentId: "d-2",
-    departmentName: "Pharmacy",
-    shiftType: "morning",
-    date: new Date().toISOString().slice(0, 10),
-    startTime: "07:00",
-    endTime: "15:00",
-    station: "Main Inpatient Dispensary",
-    status: "on_duty",
-    notes: "Ward rounds coverage",
-  },
-  {
-    id: "sh-3",
-    staffId: "u-3",
-    staffName: "Nurse Fatima Aliyu",
-    staffNumber: "STF-0003",
-    departmentId: "d-3",
-    departmentName: "Intensive Care Unit (ICU)",
-    shiftType: "afternoon",
-    date: new Date().toISOString().slice(0, 10),
-    startTime: "15:00",
-    endTime: "23:00",
-    station: "ICU Pod B (Beds 5-8)",
-    status: "scheduled",
-    notes: "Ventilator support monitoring",
-  },
-  {
-    id: "sh-4",
-    staffId: "u-4",
-    staffName: "Dr. Tunde Bakare",
-    staffNumber: "STF-0004",
-    departmentId: "d-1",
-    departmentName: "Emergency",
-    shiftType: "night",
-    date: new Date().toISOString().slice(0, 10),
-    startTime: "23:00",
-    endTime: "07:00",
-    station: "Emergency Triage",
-    status: "scheduled",
-    notes: "Night overnight cover",
-  },
-  {
-    id: "sh-5",
-    staffId: "u-5",
-    staffName: "Dr. Zainab Mohammed",
-    staffNumber: "STF-0005",
-    departmentId: "d-4",
-    departmentName: "Obstetrics & Gynecology",
-    shiftType: "oncall",
-    date: new Date().toISOString().slice(0, 10),
-    startTime: "08:00",
-    endTime: "08:00",
-    station: "Labor & Delivery Suite",
-    status: "on_duty",
-    notes: "Emergency C-section standby",
-  },
-];
-
 export function ShiftsClient({
   departments,
   staffList,
@@ -150,14 +72,14 @@ export function ShiftsClient({
   staffList: StaffOption[];
   initialShifts?: ShiftRecord[];
 }) {
-  const [shifts, setShifts] = useState<ShiftRecord[]>(() => {
-    return initialShifts && initialShifts.length > 0 ? initialShifts : DEFAULT_SHIFTS;
-  });
+  const [shifts, setShifts] = useState<ShiftRecord[]>(() => initialShifts ?? []);
   const [selectedDate, setSelectedDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [allDates, setAllDates] = useState(false);
   const [filterDepartment, setFilterDepartment] = useState("");
   const [filterShiftType, setFilterShiftType] = useState<string>("");
   const [searchQuery, setSearchQuery] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [loading, setLoading] = useState(false);
 
   const [modalOpen, setModalOpen] = useState(false);
   const [formStaffId, setFormStaffId] = useState("");
@@ -168,6 +90,32 @@ export function ShiftsClient({
   const [formNotes, setFormNotes] = useState("");
 
   const formId = useId();
+
+  // Load live shifts from the backend database whenever filters or dates change
+  useEffect(() => {
+    let cancelled = false;
+    const params = new URLSearchParams();
+    if (!allDates && selectedDate) params.set("date", selectedDate);
+    if (filterDepartment) params.set("departmentId", filterDepartment);
+
+    setLoading(true);
+    apiFetch<ShiftRecord[]>(`/admin/shifts?${params.toString()}`)
+      .then((data) => {
+        if (!cancelled && Array.isArray(data)) {
+          setShifts(data);
+        }
+      })
+      .catch((err) => {
+        console.error("Failed to load shifts from backend:", err);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedDate, filterDepartment, allDates]);
 
   const filteredShifts = useMemo(() => {
     return shifts.filter((sh) => {
@@ -191,14 +139,19 @@ export function ShiftsClient({
 
   const handleAddShift = async (e: React.FormEvent) => {
     e.preventDefault();
-    const staff = staffList.find((s) => s.id === formStaffId);
-    const dept = departments.find((d) => d.id === formDeptId);
+    const targetStaffId = formStaffId || staffList[0]?.id;
+    const targetDeptId = formDeptId || departments[0]?.id;
+
+    if (!targetStaffId || !targetDeptId) {
+      alert("Please select both a staff member and department.");
+      return;
+    }
+
+    const staff = staffList.find((s) => s.id === targetStaffId);
+    const dept = departments.find((d) => d.id === targetDeptId);
 
     const config = SHIFT_CONFIG[formShiftType];
     const [start, end] = config.time.split(" – ");
-
-    const targetStaffId = formStaffId || staffList[0]?.id || "custom";
-    const targetDeptId = formDeptId || departments[0]?.id || "dept";
 
     try {
       setIsSubmitting(true);
@@ -221,8 +174,9 @@ export function ShiftsClient({
       setModalOpen(false);
       setFormNotes("");
       setFormStation("");
-    } catch {
-      // Fallback local update if network / local demo
+    } catch (err) {
+      console.error("Error creating shift in database:", err);
+      // Fallback local update if network issue
       const newShift: ShiftRecord = {
         id: `sh-${Date.now()}`,
         staffId: targetStaffId,
@@ -265,15 +219,15 @@ export function ShiftsClient({
     apiFetch(`/admin/shifts/${id}`, {
       method: "PATCH",
       body: { status: nextStatus },
-    }).catch(() => {
-      // Optimistic state remains
+    }).catch((err) => {
+      console.error("Error toggling duty status in database:", err);
     });
   };
 
   const handleDeleteShift = (id: string) => {
     setShifts((prev) => prev.filter((s) => s.id !== id));
-    apiFetch(`/admin/shifts/${id}`, { method: "DELETE" }).catch(() => {
-      // Optimistic state remains
+    apiFetch(`/admin/shifts/${id}`, { method: "DELETE" }).catch((err) => {
+      console.error("Error deleting shift from database:", err);
     });
   };
 
@@ -328,18 +282,39 @@ export function ShiftsClient({
         <PanelHeader
           title="Hospital Duty Roster"
           count={filteredShifts.length}
-          description="Filter shift assignments by station, timing, or responsible hospital department."
+          description="Filter shift assignments by date, station, timing, or responsible hospital department."
         />
 
         {/* Filter Controls */}
         <div className="flex flex-col gap-3 border-b border-line px-4 pb-4 pt-2 md:flex-row md:items-center md:justify-between">
           <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center gap-1.5">
+              <input
+                type="date"
+                value={allDates ? "" : selectedDate}
+                disabled={allDates}
+                onChange={(e) => {
+                  setAllDates(false);
+                  setSelectedDate(e.target.value);
+                }}
+                aria-label="Filter by roster date"
+                className="rounded-md border border-line bg-canvas px-2.5 py-1.5 text-xs text-ink outline-none disabled:opacity-40"
+              />
+              <button
+                type="button"
+                onClick={() => setAllDates((prev) => !prev)}
+                className={buttonClasses(allDates ? "secondary" : "ghost", "sm")}
+              >
+                {allDates ? "All Dates" : "Today / Date"}
+              </button>
+            </div>
+
             <input
               type="text"
               placeholder="Search staff, ID or station..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-56 rounded-md border border-line bg-canvas px-3 py-1.5 text-xs text-ink outline-none ring-0 placeholder:text-ink-faint"
+              className="w-48 rounded-md border border-line bg-canvas px-3 py-1.5 text-xs text-ink outline-none ring-0 placeholder:text-ink-faint"
             />
 
             <select
@@ -369,17 +344,19 @@ export function ShiftsClient({
               <option value="oncall">24h On-Call (Standby)</option>
             </select>
 
-            {(filterDepartment || filterShiftType || searchQuery) && (
+            {(filterDepartment || filterShiftType || searchQuery || allDates) && (
               <button
                 type="button"
                 onClick={() => {
                   setFilterDepartment("");
                   setFilterShiftType("");
                   setSearchQuery("");
+                  setAllDates(false);
+                  setSelectedDate(new Date().toISOString().slice(0, 10));
                 }}
                 className={buttonClasses("ghost", "sm")}
               >
-                Clear filters
+                Reset
               </button>
             )}
           </div>
@@ -387,7 +364,18 @@ export function ShiftsClient({
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => setModalOpen(true)}
+              onClick={() => {
+                if (staffList.length > 0 && !formStaffId) {
+                  setFormStaffId(staffList[0]?.id ?? "");
+                  if (staffList[0]?.departmentId) {
+                    setFormDeptId(staffList[0].departmentId);
+                  }
+                }
+                if (departments.length > 0 && !formDeptId) {
+                  setFormDeptId(departments[0]?.id ?? "");
+                }
+                setModalOpen(true);
+              }}
               className={buttonClasses("primary", "sm")}
             >
               <Clock className="size-4" />
@@ -397,15 +385,20 @@ export function ShiftsClient({
         </div>
 
         {/* Shift Table */}
-        {filteredShifts.length === 0 ? (
+        {loading && shifts.length === 0 ? (
           <div className="py-12 text-center text-sm text-ink-soft">
-            No shift records match the selected filters.
+            Loading duty roster from hospital database...
+          </div>
+        ) : filteredShifts.length === 0 ? (
+          <div className="py-12 text-center text-sm text-ink-soft">
+            No shift records found for this date or department in the database. Click &ldquo;Assign shift&rdquo; above to schedule a duty roster.
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[64rem] border-collapse text-left text-[0.8125rem]">
               <thead>
                 <tr>
+                  <Th>Date</Th>
                   <Th>Staff Member</Th>
                   <Th>Department</Th>
                   <Th>Shift &amp; Hours</Th>
@@ -417,9 +410,12 @@ export function ShiftsClient({
               </thead>
               <tbody>
                 {filteredShifts.map((shift) => {
-                  const conf = SHIFT_CONFIG[shift.shiftType];
+                  const conf = SHIFT_CONFIG[shift.shiftType] || SHIFT_CONFIG.morning;
                   return (
                     <tr key={shift.id} className="hover:bg-canvas-alt/50 transition-colors">
+                      <Td className="font-mono text-xs text-ink-soft whitespace-nowrap">
+                        {shift.date}
+                      </Td>
                       <Td>
                         <div className="space-y-0.5">
                           <span className="font-semibold text-ink">{shift.staffName}</span>
@@ -441,7 +437,7 @@ export function ShiftsClient({
                             <span className={`size-1.5 rounded-full ${conf.dotClass}`} />
                             {conf.label}
                           </span>
-                          <span className="block text-xs font-mono text-ink-soft">{conf.time}</span>
+                          <span className="block text-xs font-mono text-ink-soft">{shift.startTime} – {shift.endTime}</span>
                         </div>
                       </Td>
                       <Td className="font-medium text-ink">{shift.station}</Td>
@@ -576,9 +572,9 @@ export function ShiftsClient({
                     onChange={(e) => setFormShiftType(e.target.value as ShiftType)}
                     className="w-full rounded-lg border border-line-input bg-canvas px-3 py-2 text-sm text-ink focus:border-brand-500 focus:outline-none"
                   >
-                    <option value="morning">Morning (07:00 - 15:00)</option>
-                    <option value="afternoon">Afternoon (15:00 - 23:00)</option>
-                    <option value="night">Night (23:00 - 07:00)</option>
+                    <option value="morning">Morning (07:00 – 15:00)</option>
+                    <option value="afternoon">Afternoon (15:00 – 23:00)</option>
+                    <option value="night">Night (23:00 – 07:00)</option>
                     <option value="oncall">24h On-Call (Standby)</option>
                   </select>
                 </div>
@@ -586,7 +582,7 @@ export function ShiftsClient({
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div className="space-y-1">
-                  <label className="text-xs font-semibold text-ink">Date</label>
+                  <label className="text-xs font-semibold text-ink">Roster Date</label>
                   <input
                     type="date"
                     required
@@ -597,42 +593,43 @@ export function ShiftsClient({
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-xs font-semibold text-ink">Station / Ward</label>
+                  <label className="text-xs font-semibold text-ink">Duty Station / Location</label>
                   <input
                     type="text"
                     required
-                    placeholder="e.g. Trauma Bay 1, ICU Bed 3"
+                    placeholder="e.g. Trauma Bay 1, ICU Pod A, Ward 3"
                     value={formStation}
                     onChange={(e) => setFormStation(e.target.value)}
-                    className="w-full rounded-lg border border-line-input bg-canvas px-3 py-2 text-sm text-ink focus:border-brand-500 focus:outline-none"
+                    className="w-full rounded-lg border border-line-input bg-canvas px-3 py-2 text-sm text-ink focus:border-brand-500 focus:outline-none placeholder:text-ink-faint"
                   />
                 </div>
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-semibold text-ink">Clinical Notes / Handover</label>
+                <label className="text-xs font-semibold text-ink">Notes / Handover Instructions</label>
                 <textarea
                   rows={2}
-                  placeholder="Optional duties or shift instructions..."
+                  placeholder="e.g. In charge of triage desk, surgical standby..."
                   value={formNotes}
                   onChange={(e) => setFormNotes(e.target.value)}
-                  className="w-full rounded-lg border border-line-input bg-canvas px-3 py-2 text-sm text-ink focus:border-brand-500 focus:outline-none"
+                  className="w-full rounded-lg border border-line-input bg-canvas px-3 py-2 text-sm text-ink focus:border-brand-500 focus:outline-none placeholder:text-ink-faint"
                 />
               </div>
 
-              <div className="flex items-center justify-end gap-2 border-t border-line pt-4">
+              <div className="flex items-center justify-end gap-3 pt-4 border-t border-line">
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
-                  className="rounded-full border border-line bg-canvas px-4 py-2 text-xs font-medium text-ink hover:bg-canvas-alt"
+                  className={buttonClasses("ghost", "md")}
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="rounded-full bg-ink px-4 py-2 text-xs font-medium text-canvas hover:bg-brand-800"
+                  disabled={isSubmitting}
+                  className={buttonClasses("primary", "md")}
                 >
-                  Confirm Shift
+                  {isSubmitting ? "Scheduling..." : "Save shift assignment"}
                 </button>
               </div>
             </form>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { buttonClasses } from "@/components/ui/button";
 import { Panel, PanelHeader, Td, Th } from "@/components/ui/panel";
 import { Check, Droplet } from "@/components/ui/icons";
@@ -43,117 +43,6 @@ export interface TransfusionRequest {
   createdAt: string;
 }
 
-const DEFAULT_UNITS: BloodUnitRecord[] = [
-  {
-    id: "bu-1",
-    bagId: "BLD-2026-0891",
-    bloodGroup: "O-",
-    component: "Packed Red Blood Cells (PRBC)",
-    volumeMl: 450,
-    collectionDate: "2026-10-10",
-    expiryDate: "2026-11-14",
-    storageLocation: "Blood Bank Fridge 1 (Shelf A)",
-    screeningStatus: "Cleared",
-    status: "available",
-    donorCode: "DNR-4029",
-  },
-  {
-    id: "bu-2",
-    bagId: "BLD-2026-0892",
-    bloodGroup: "O+",
-    component: "Whole Blood",
-    volumeMl: 500,
-    collectionDate: "2026-10-12",
-    expiryDate: "2026-11-16",
-    storageLocation: "Blood Bank Fridge 1 (Shelf B)",
-    screeningStatus: "Cleared",
-    status: "available",
-    donorCode: "DNR-4030",
-  },
-  {
-    id: "bu-3",
-    bagId: "BLD-2026-0893",
-    bloodGroup: "A+",
-    component: "Packed Red Blood Cells (PRBC)",
-    volumeMl: 450,
-    collectionDate: "2026-10-08",
-    expiryDate: "2026-11-12",
-    storageLocation: "Blood Bank Fridge 2 (Shelf A)",
-    screeningStatus: "Cleared",
-    status: "reserved",
-    donorCode: "DNR-4015",
-    reservedForPatient: "EMR/16/05/0001 (Amina Sani)",
-  },
-  {
-    id: "bu-4",
-    bagId: "BLD-2026-0894",
-    bloodGroup: "B+",
-    component: "Fresh Frozen Plasma (FFP)",
-    volumeMl: 300,
-    collectionDate: "2026-09-15",
-    expiryDate: "2027-09-15",
-    storageLocation: "Ultra-Low Freezer (-40°C)",
-    screeningStatus: "Cleared",
-    status: "available",
-    donorCode: "DNR-3980",
-  },
-  {
-    id: "bu-5",
-    bagId: "BLD-2026-0895",
-    bloodGroup: "AB+",
-    component: "Platelets",
-    volumeMl: 250,
-    collectionDate: "2026-10-18",
-    expiryDate: "2026-10-23",
-    storageLocation: "Platelet Agitator 1",
-    screeningStatus: "Cleared",
-    status: "available",
-    donorCode: "DNR-4044",
-  },
-  {
-    id: "bu-6",
-    bagId: "BLD-2026-0896",
-    bloodGroup: "O+",
-    component: "Packed Red Blood Cells (PRBC)",
-    volumeMl: 450,
-    collectionDate: "2026-10-14",
-    expiryDate: "2026-11-18",
-    storageLocation: "Blood Bank Fridge 1 (Shelf B)",
-    screeningStatus: "Cleared",
-    status: "available",
-    donorCode: "DNR-4035",
-  },
-];
-
-const DEFAULT_REQUESTS: TransfusionRequest[] = [
-  {
-    id: "req-1",
-    patientName: "Amina Sani",
-    emrId: "EMR/16/05/0001",
-    bloodGroup: "A+",
-    component: "Packed Red Blood Cells (PRBC)",
-    unitsRequested: 2,
-    priority: "STAT Emergency",
-    requestingDoctor: "Dr. Amina Bello",
-    department: "Obstetrics (Post-Partum Hemorrhage)",
-    crossMatchStatus: "Compatible (Ready)",
-    createdAt: "2026-10-20T08:30:00Z",
-  },
-  {
-    id: "req-2",
-    patientName: "Ibrahim Musa",
-    emrId: "EMR/16/05/0002",
-    bloodGroup: "O+",
-    component: "Whole Blood",
-    unitsRequested: 1,
-    priority: "Urgent",
-    requestingDoctor: "Dr. Tunde Bakare",
-    department: "Trauma Surgery",
-    crossMatchStatus: "Cross-Matching",
-    createdAt: "2026-10-20T10:15:00Z",
-  },
-];
-
 const ALL_BLOOD_GROUPS: BloodGroup[] = ["O+", "O-", "A+", "A-", "B+", "B-", "AB+", "AB-"];
 
 export interface BloodInventorySummaryWire {
@@ -172,17 +61,38 @@ export function BloodBankClient({
 }) {
   const formId = useId();
   const [activeTab, setActiveTab] = useState<"units" | "requests">("units");
-  const [units, setUnits] = useState<BloodUnitRecord[]>(() => {
-    return initialInventory?.units && initialInventory.units.length > 0
-      ? initialInventory.units
-      : DEFAULT_UNITS;
-  });
-  const [requests, setRequests] = useState<TransfusionRequest[]>(() => {
-    return initialRequests && initialRequests.length > 0
-      ? initialRequests
-      : DEFAULT_REQUESTS;
-  });
+  const [units, setUnits] = useState<BloodUnitRecord[]>(() => initialInventory?.units ?? []);
+  const [requests, setRequests] = useState<TransfusionRequest[]>(() => initialRequests ?? []);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [loading, setLoading] = useState(false);
+
+  // Fetch live inventory and requests from backend API
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+
+    Promise.all([
+      apiFetch<BloodInventorySummaryWire>("/blood-bank/units").catch(() => null),
+      apiFetch<TransfusionRequest[]>("/blood-bank/requests").catch(() => []),
+    ])
+      .then(([inv, reqs]) => {
+        if (!cancelled) {
+          if (inv && Array.isArray(inv.units)) {
+            setUnits(inv.units);
+          }
+          if (Array.isArray(reqs)) {
+            setRequests(reqs);
+          }
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const [filterGroup, setFilterGroup] = useState<string>("");
   const [filterComponent, setFilterComponent] = useState<string>("");
@@ -527,8 +437,15 @@ export function BloodBankClient({
             </div>
           </div>
 
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[64rem] border-collapse text-left text-[0.8125rem]">
+          {filteredUnits.length === 0 ? (
+            <div className="py-12 text-center text-sm text-ink-soft">
+              {loading
+                ? "Loading blood units from hospital database..."
+                : "No blood units found in inventory matching the selected criteria. Click \"Register Blood Unit\" to add inventory."}
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[64rem] border-collapse text-left text-[0.8125rem]">
               <thead>
                 <tr>
                   <Th>Unit ID</Th>
@@ -612,6 +529,7 @@ export function BloodBankClient({
               </tbody>
             </table>
           </div>
+          )}
         </Panel>
       )}
 
@@ -624,8 +542,15 @@ export function BloodBankClient({
             description="Patient cross-match requests submitted from wards, surgical theatres, and emergency."
           />
 
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[64rem] border-collapse text-left text-[0.8125rem]">
+          {requests.length === 0 ? (
+            <div className="py-12 text-center text-sm text-ink-soft">
+              {loading
+                ? "Loading transfusion requests from hospital database..."
+                : "No transfusion requests currently recorded in the database. Clinical modules (Wards, ICU, Theatre) submit cross-match orders here."}
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[64rem] border-collapse text-left text-[0.8125rem]">
               <thead>
                 <tr>
                   <Th>Patient &amp; EMR ID</Th>
@@ -708,6 +633,7 @@ export function BloodBankClient({
               </tbody>
             </table>
           </div>
+          )}
         </Panel>
       )}
 
