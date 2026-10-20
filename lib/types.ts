@@ -558,6 +558,16 @@ export interface PhysiotherapySession {
   notes?: string;
 }
 
+export interface AntenatalVisit {
+  visitNumber: number;
+  week: number;
+  title: string;
+  description: string;
+  scheduledDate: string;
+  appointmentId: string;
+  status: "Scheduled" | "Completed" | "Missed";
+}
+
 export interface AntenatalEnrollment {
   patientEmrId: string;
   patientName: string;
@@ -576,6 +586,7 @@ export interface AntenatalEnrollment {
   para?: number;
   miscarriages?: number;
   packagePlan?: string;
+  visits?: AntenatalVisit[];
 }
 
 export interface MedicalReport {
