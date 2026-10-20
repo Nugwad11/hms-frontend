@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { StatusBadge } from "@/components/ui/badge";
 import { buttonClasses } from "@/components/ui/button";
 import { PageHeader, MetaPair } from "@/components/dashboard/page-header";
@@ -26,6 +27,7 @@ export interface ListConfig {
   title: string;
   description: string;
   actionLabel: string;
+  actionElement?: ReactNode;
   meta?: Array<{ label: string; value: React.ReactNode }>;
   columns: ListColumn[];
   rows: Array<Record<string, unknown>>;
@@ -62,11 +64,11 @@ export function ModuleList({
             </div>
           ) : undefined
         }
-        actions={
+        actions={config.actionElement ?? (
           <button type="button" className={buttonClasses("primary", "sm")}>
             {config.actionLabel}
           </button>
-        }
+        )}
       />
 
       <Panel>

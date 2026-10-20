@@ -79,6 +79,25 @@ export class ApiError extends Error {
   }
 }
 
+/** User-facing message for duplicate staff-number conflicts. */
+export function staffNumberErrorMessage(error: unknown): string | null {
+  if (!(error instanceof ApiError)) return null;
+
+  const staffNumberIssue = error.issues?.some(
+    (issue) => issue.field.toLowerCase() === "staffnumber" || issue.field.toLowerCase() === "staff_number",
+  );
+  const staffNumberError = Object.keys(error.fieldErrors ?? {}).some(
+    (field) => field.toLowerCase() === "staffnumber" || field.toLowerCase() === "staff_number",
+  );
+  const duplicateCode = /staff.?number|staff.?id|duplicate|conflict/i.test(error.code);
+  const duplicateDetail = /staff.?number|staff.?id/i.test(error.message) && /already|exists|duplicate|unique|taken/i.test(error.message);
+
+  if (staffNumberIssue || staffNumberError || duplicateCode || duplicateDetail) {
+    return "There is already a staff member with that ID.";
+  }
+  return null;
+}
+
 /**
  * Reads a failed `Response` into an `ApiError`.
  *

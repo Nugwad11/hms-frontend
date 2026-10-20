@@ -2,13 +2,14 @@
 
 import {
   type FormEvent,
+  type ReactNode,
   useCallback,
   useEffect,
   useRef,
   useState,
 } from "react";
 import { useRouter } from "next/navigation";
-import { ApiError } from "@/lib/api-problem";
+import { ApiError, staffNumberErrorMessage } from "@/lib/api-problem";
 import { buttonClasses } from "@/components/ui/button";
 import { updateStaffAssignments } from "@/lib/user-categories";
 import type { DepartmentRecord } from "@/lib/departments";
@@ -17,7 +18,31 @@ import type { UserCategoryRecord } from "@/lib/user-categories";
 const inputClass =
   "w-full rounded-lg border border-line-input bg-canvas px-3 py-2 text-[0.875rem] text-ink placeholder:text-ink-faint/80 transition-colors focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-500/10 hover:border-ink-faint disabled:bg-canvas-alt disabled:text-ink-faint";
 
+function Field({
+  label,
+  htmlFor,
+  required,
+  children,
+}: {
+  label: string;
+  htmlFor: string;
+  required?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <div className="min-w-0 space-y-1.5">
+      <label htmlFor={htmlFor} className="block text-xs font-medium text-ink">
+        {label}
+        {required && <span className="ml-0.5 text-danger-600">*</span>}
+      </label>
+      {children}
+    </div>
+  );
+}
+
 function errorMessage(error: unknown): string {
+  const staffNumberMessage = staffNumberErrorMessage(error);
+  if (staffNumberMessage) return staffNumberMessage;
   if (error instanceof ApiError) {
     return `${error.message}${error.requestId ? ` (request ${error.requestId})` : ""}`;
   }
@@ -91,14 +116,14 @@ function EditUserForm({
   };
 
   return (
-    <form onSubmit={handleSubmit} className="flex max-h-[85dvh] flex-col overflow-hidden">
+    <form onSubmit={handleSubmit} className="flex max-h-[min(85dvh,48rem)] min-h-0 flex-col overflow-hidden">
       {/* Header */}
       <div className="flex shrink-0 items-start justify-between border-b border-line px-6 py-5">
-        <div>
+        <div className="min-w-0 flex-1">
           <h2 id="edit-user-modal-title" className="text-[1.0625rem] font-semibold text-ink">
             Edit staff assignment
           </h2>
-          <p className="mt-0.5 text-[0.8125rem] text-ink-soft">
+          <p className="mt-0.5 break-words text-[0.8125rem] text-ink-soft">
             {user.displayName || `${user.firstName} ${user.lastName}`} &bull; {user.email}
           </p>
         </div>
@@ -115,7 +140,7 @@ function EditUserForm({
       </div>
 
       {/* Body */}
-      <div className="space-y-4 overflow-y-auto px-6 py-5 text-left">
+      <div className="min-h-0 space-y-5 overflow-y-auto px-6 py-5 text-left">
         {formError && (
           <div
             role="alert"
@@ -125,10 +150,7 @@ function EditUserForm({
           </div>
         )}
 
-        <div className="space-y-1.5">
-          <label htmlFor="edit-user-dept" className="text-xs font-medium text-ink">
-            Department <span className="text-danger-600">*</span>
-          </label>
+        <Field label="Department" htmlFor="edit-user-dept" required>
           <select
             id="edit-user-dept"
             required
@@ -143,12 +165,9 @@ function EditUserForm({
               </option>
             ))}
           </select>
-        </div>
+        </Field>
 
-        <div className="space-y-1.5">
-          <label htmlFor="edit-user-cat" className="text-xs font-medium text-ink">
-            Category / Practice Group
-          </label>
+        <Field label="Category / Practice Group" htmlFor="edit-user-cat">
           <select
             id="edit-user-cat"
             value={categoryId}
@@ -162,13 +181,10 @@ function EditUserForm({
               </option>
             ))}
           </select>
-        </div>
+        </Field>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div className="space-y-1.5">
-            <label htmlFor="edit-user-title" className="text-xs font-medium text-ink">
-              Title (optional)
-            </label>
+          <Field label="Title (optional)" htmlFor="edit-user-title">
             <input
               id="edit-user-title"
               type="text"
@@ -178,12 +194,9 @@ function EditUserForm({
               placeholder="e.g. Dr., Prof., Nurse"
               className={inputClass}
             />
-          </div>
+          </Field>
 
-          <div className="space-y-1.5">
-            <label htmlFor="edit-user-staffnum" className="text-xs font-medium text-ink">
-              Staff number (optional)
-            </label>
+          <Field label="Staff number (optional)" htmlFor="edit-user-staffnum">
             <input
               id="edit-user-staffnum"
               type="text"
@@ -193,13 +206,10 @@ function EditUserForm({
               placeholder="e.g. EMP-0042"
               className={inputClass}
             />
-          </div>
+          </Field>
         </div>
 
-        <div className="space-y-1.5">
-          <label htmlFor="edit-user-spec" className="text-xs font-medium text-ink">
-            Speciality (optional)
-          </label>
+        <Field label="Speciality (optional)" htmlFor="edit-user-spec">
           <input
             id="edit-user-spec"
             type="text"
@@ -209,7 +219,7 @@ function EditUserForm({
             placeholder="e.g. Cardiology, Emergency Medicine"
             className={inputClass}
           />
-        </div>
+        </Field>
       </div>
 
       {/* Footer */}
@@ -281,7 +291,7 @@ export function EditUserModal({
       ref={dialogRef}
       onClick={handleBackdropClick}
       aria-labelledby="edit-user-modal-title"
-      className="m-auto max-h-[90dvh] w-full max-w-lg overflow-hidden rounded-2xl bg-canvas shadow-xl backdrop:bg-ink/40 backdrop:backdrop-blur-[2px] open:flex open:flex-col"
+      className="m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-lg overflow-hidden rounded-2xl bg-canvas shadow-xl backdrop:bg-ink/40 backdrop:backdrop-blur-[2px] open:flex open:flex-col"
     >
       {open && user && (
         <EditUserForm
