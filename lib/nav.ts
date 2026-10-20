@@ -2,7 +2,9 @@ import {
   Activity,
   Baby,
   Bed,
+  CalendarClock,
   CalendarDays,
+  Droplet,
   FileText,
   Flask,
   LayoutDashboard,
@@ -76,6 +78,7 @@ export const NAV_GROUPS: NavGroup[] = [
     label: "Diagnostics",
     items: [
       { label: "Laboratory", href: "/dashboard/lab", icon: Flask },
+      { label: "Blood Bank", href: "/dashboard/blood-bank", icon: Droplet },
       { label: "Imaging", href: "/dashboard/imaging", icon: Scan },
     ],
   },
@@ -113,6 +116,7 @@ export const NAV_GROUPS: NavGroup[] = [
     label: "Administration",
     items: [
       { label: "Staff & Users", href: "/dashboard/admin/users", icon: Users },
+      { label: "Staff Shift Manager", href: "/dashboard/admin/shifts", icon: CalendarClock },
       { label: "Departments", href: "/dashboard/admin/departments", icon: Users },
       { label: "User Categories", href: "/dashboard/admin/user-categories", icon: Users },
       { label: "Roles & Permissions", href: "/dashboard/admin/roles", icon: ShieldCheck },

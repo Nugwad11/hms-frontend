@@ -466,3 +466,22 @@ export function FileSpreadsheet(props: IconProps) {
     </Base>
   );
 }
+
+export function Droplet(props: IconProps) {
+  return (
+    <Base {...props}>
+      <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z" />
+    </Base>
+  );
+}
+
+export function CalendarClock(props: IconProps) {
+  return (
+    <Base {...props}>
+      <path d="M21 7.5V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.5" />
+      <path d="M16 2v4M8 2v4M3 10h18" />
+      <circle cx="16" cy="16" r="6" />
+      <path d="M16 13.5V16l1.5 1.5" />
+    </Base>
+  );
+}

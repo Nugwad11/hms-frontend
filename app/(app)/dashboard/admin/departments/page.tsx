@@ -10,6 +10,7 @@ import {
   AddDepartmentButton,
   EditDepartmentButton,
 } from "@/components/dashboard/department-modal";
+import { BulkUploadDepartmentsButton } from "@/components/dashboard/bulk-upload-departments-modal";
 import { AssignStaffButton } from "@/components/dashboard/assign-staff-modal";
 import type { DepartmentRecord } from "@/lib/departments";
 
@@ -54,7 +55,12 @@ export default async function AdminDepartmentsPage({
             </div>
           </div>
         }
-        actions={<AddDepartmentButton />}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <BulkUploadDepartmentsButton />
+            <AddDepartmentButton />
+          </div>
+        }
       />
 
       <Panel>
