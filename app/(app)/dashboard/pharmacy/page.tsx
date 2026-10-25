@@ -3,10 +3,12 @@ import { StatusBadge } from "@/components/ui/badge";
 import { buttonClasses } from "@/components/ui/button";
 import { PageHeader, MetaPair } from "@/components/dashboard/page-header";
 import { PatientLink } from "@/components/dashboard/patient-cell";
+import { PharmacyStockActions } from "@/components/dashboard/pharmacy-stock-actions";
 import { EmptyState, Panel, PanelHeader, Tabs, Td, Th } from "@/components/ui/panel";
 import { formatDate, formatDateTime, formatMoney } from "@/lib/format";
-import { getDrugBatches, getPrescriptions } from "@/lib/pharmacy";
+import { getDrugBatches, getPharmacyDrugs, getPharmacyStock, getPrescriptions } from "@/lib/pharmacy";
 import type { Prescription } from "@/lib/types";
+import { getSession } from "@/lib/session";
 
 /**
  * Pharmacy.
@@ -30,10 +32,14 @@ export default async function PharmacyPage({
   const { tab } = await searchParams;
   const active = tab ?? "open";
 
-  const [prescriptions, drugBatches] = await Promise.all([
+  const [prescriptions, drugBatches, pharmacyStock, drugs, session] = await Promise.all([
     getPrescriptions(),
     getDrugBatches(),
+    getPharmacyStock(),
+    getPharmacyDrugs(),
+    getSession(),
   ]);
+  const canManageStock = session?.permissions.includes("pharmacy:manage_stock") ?? false;
 
   const byState = (state: string) => prescriptions.filter((p) => p.state === state);
   const open = byState("Open");
@@ -44,7 +50,7 @@ export default async function PharmacyPage({
     { label: "To fill", href: "/dashboard/pharmacy?tab=fill", count: open.length },
     { label: "Filled", href: "/dashboard/pharmacy?tab=filled", count: filled.length },
     { label: "Completed", href: "/dashboard/pharmacy?tab=completed", count: byState("Completed").length },
-    { label: "Stock", href: "/dashboard/pharmacy?tab=stock" },
+    { label: "Stock", href: "/dashboard/pharmacy?tab=stock", count: pharmacyStock.length },
   ];
 
   const todayStr = new Date().toISOString().slice(0, 10);
@@ -180,29 +186,39 @@ export default async function PharmacyPage({
         <div className="space-y-6">
           <Panel>
             <PanelHeader
-              title="Batch availability"
-              count={drugBatches.length}
-              description="Expiry and stock determine whether a batch can be listed for dispensing."
+              title="Pharmacy stock batches"
+              count={pharmacyStock.length}
+              description="All received batches, including expired and empty batches. New receipts are recorded in the stock ledger."
+              action={<PharmacyStockActions drugs={drugs} canManageStock={canManageStock} />}
             />
-            {drugBatches.length === 0 ? (
-              <EmptyState title="No batch data found" />
+            {pharmacyStock.length === 0 ? (
+              <EmptyState title="No pharmacy stock received" description="Receive a batch manually or upload a CSV to start tracking pharmacy stock." />
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[44rem] border-collapse text-left text-[0.8125rem]">
+                <table className="w-full min-w-[64rem] border-collapse text-left text-[0.8125rem]">
                   <thead>
                     <tr>
+                      <Th>Drug</Th>
                       <Th>Brand</Th>
                       <Th>Batch</Th>
                       <Th>Expiry</Th>
                       <Th align="right">Stock</Th>
+                      <Th align="right">Reserved</Th>
+                      <Th align="right">Unit cost</Th>
+                      <Th>Supplier</Th>
                       <Th>Status</Th>
+                      <Th>Received</Th>
                     </tr>
                   </thead>
                   <tbody>
-                    {drugBatches.map((batch) => {
+                    {pharmacyStock.map((batch) => {
                       const expired = batch.expiry < todayStr;
                       return (
-                        <tr key={batch.id}>
+                        <tr key={batch.id} className="hover:bg-canvas-alt/60">
+                          <Td>
+                            <span className="font-medium text-ink">{batch.generic}</span>
+                            <span className="ml-2 text-xs text-ink-soft">{batch.strength}</span>
+                          </Td>
                           <Td className="font-medium text-ink">{batch.brand}</Td>
                           <Td className="font-mono text-[0.75rem] text-ink-soft">
                             {batch.batchNo}
@@ -213,6 +229,9 @@ export default async function PharmacyPage({
                           <Td align="right" className="tabular-nums text-ink">
                             {batch.stock} {batch.unit}
                           </Td>
+                          <Td align="right" className="tabular-nums text-ink">{batch.reserved}</Td>
+                          <Td align="right" className="tabular-nums text-ink">{formatMoney(batch.unitPrice)}</Td>
+                          <Td>{batch.supplier ?? "—"}</Td>
                           <Td>
                             <StatusBadge
                               status={
@@ -222,6 +241,7 @@ export default async function PharmacyPage({
                               {expired ? "Expired" : batch.stock === 0 ? "Out of stock" : "In stock"}
                             </StatusBadge>
                           </Td>
+                          <Td className="whitespace-nowrap text-ink-faint">{formatDateTime(batch.receivedAt)}</Td>
                         </tr>
                       );
                     })}
