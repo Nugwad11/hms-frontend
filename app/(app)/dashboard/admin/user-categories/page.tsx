@@ -11,6 +11,7 @@ import {
   EditCategoryButton,
   DeleteCategoryButton,
 } from "@/components/dashboard/user-category-modal";
+import { BulkUploadCategoriesButton } from "@/components/dashboard/bulk-upload-categories-modal";
 import { AssignCategoryStaffButton } from "@/components/dashboard/assign-category-staff-modal";
 import type { UserCategoryRecord } from "@/lib/user-categories";
 
@@ -55,7 +56,12 @@ export default async function AdminUserCategoriesPage({
             </div>
           </div>
         }
-        actions={<AddCategoryButton />}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <BulkUploadCategoriesButton />
+            <AddCategoryButton />
+          </div>
+        }
       />
 
       <Panel>
