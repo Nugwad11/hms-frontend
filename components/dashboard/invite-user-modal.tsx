@@ -101,6 +101,7 @@ function InviteUserForm({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [created, setCreated] = useState(false);
+  const [temporaryPassword, setTemporaryPassword] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -169,14 +170,19 @@ function InviteUserForm({
     };
 
     try {
-      const result = await apiFetch<{ emailStatus: "accepted" | "not_sent" }>("/admin/users/invitations", {
-        method: "POST",
-        body: payload,
-      });
+      const result = await apiFetch<{
+        emailStatus: "accepted" | "not_sent" | "failed";
+        temporaryPassword?: string;
+      }>("/admin/users/invitations", { method: "POST", body: payload });
 
-      if (result.emailStatus === "not_sent") {
+      if (result.emailStatus !== "accepted") {
         setCreated(true);
-        setError("Staff account created, but no email was sent because MAIL_DRIVER is set to console. Close this dialog and use Resend invitation after configuring SMTP.");
+        setTemporaryPassword(result.temporaryPassword ?? null);
+        setError(result.temporaryPassword
+          ? result.emailStatus === "failed"
+            ? "Staff account created, but email delivery failed. Provide this one-time password securely; the staff member must change it after signing in."
+            : "Staff account created, but MAIL_DRIVER is set to console, so no email was sent. Provide this one-time password securely; the staff member must change it after signing in."
+          : "Staff account was created, but the activation email was not sent. Configure SMTP, then use Resend invitation to try again.");
         router.refresh();
         return;
       }
@@ -378,6 +384,17 @@ function InviteUserForm({
             <p className="mb-3 rounded-lg bg-danger-50 px-3 py-2 text-[0.8125rem] text-danger-700">
               {error}
             </p>
+          )}
+          {temporaryPassword && (
+            <div className="mb-3 rounded-lg border border-warn-300 bg-warn-50 p-3">
+              <p className="text-xs font-medium text-warn-900">One-time temporary password</p>
+              <code className="mt-1 block select-all break-all font-mono text-sm text-ink">
+                {temporaryPassword}
+              </code>
+              <p className="mt-1 text-xs text-warn-800">
+                This is shown only now. Share it with the staff member through a secure channel.
+              </p>
+            </div>
           )}
           <div className="flex items-center justify-end gap-2">
             <button

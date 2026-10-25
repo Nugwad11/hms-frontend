@@ -70,6 +70,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
 
   // `getSession` resolves `null` for 401/403 ("not signed in").
   if (!session) redirect("/login");
+  if (session.user.mustChangePassword) redirect("/change-password");
 
   let counts: Record<string, number> = {};
   let alerts: AppAlert[] = [];

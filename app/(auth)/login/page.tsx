@@ -9,12 +9,13 @@ export const metadata: Metadata = {
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ next?: string | string[] }>;
+  searchParams: Promise<{ next?: string | string[]; passwordChanged?: string }>;
 }) {
   // `next` is set by `proxy.ts` when an anonymous visitor hits a protected deep
   // link, so a successful sign-in returns them to where they were headed.
   const params = await searchParams;
   const next = typeof params.next === "string" ? params.next : undefined;
+  const passwordChanged = params.passwordChanged === "1";
 
-  return <LoginForm next={next} />;
+  return <LoginForm next={next} passwordChanged={passwordChanged} />;
 }

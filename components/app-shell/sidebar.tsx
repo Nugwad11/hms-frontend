@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useSyncExternalStore } from "react";
 import { Logo } from "@/components/ui/button";
 import { PanelLeft } from "@/components/ui/icons";
@@ -38,6 +38,7 @@ export function Sidebar({
   onNavigate?: () => void;
 }) {
   const pathname = usePathname();
+  const searchParams = useSearchParams();
   const collapsed = useSyncExternalStore(
     subscribe,
     readCollapsed,
@@ -89,7 +90,7 @@ export function Sidebar({
                   <NavLink
                     item={item}
                     count={counts[item.href]}
-                    active={isActive(pathname, item.href)}
+                    active={isActive(pathname, searchParams.toString(), item.href)}
                     collapsed={collapsed}
                     onNavigate={onNavigate}
                   />
@@ -116,9 +117,18 @@ export function Sidebar({
 }
 
 /** Exact match for the index route, prefix match for module routes. */
-function isActive(pathname: string, href: string): boolean {
+function isActive(pathname: string, search: string, href: string): boolean {
   if (href === "/dashboard") return pathname === "/dashboard";
-  return pathname === href || pathname.startsWith(`${href}/`);
+  const [targetPath, targetQuery] = href.split("?", 2);
+  const pathMatches = pathname === targetPath || pathname.startsWith(`${targetPath}/`);
+  if (!pathMatches) return false;
+  const currentQuery = new URLSearchParams(search);
+  const itemQuery = new URLSearchParams(targetQuery ?? "");
+  for (const [key, value] of itemQuery) {
+    if (currentQuery.get(key) !== value) return false;
+  }
+  if (!itemQuery.has("clinic") && currentQuery.get("clinic") === "gopd") return false;
+  return true;
 }
 
 function NavLink({

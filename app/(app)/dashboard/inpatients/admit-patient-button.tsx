@@ -6,12 +6,25 @@ import { buttonClasses } from "@/components/ui/button";
 import { apiFetch } from "@/lib/api";
 import type { Admission, Bed } from "@/lib/types";
 
-export function AdmitPatientButton({ beds }: { beds: Bed[] }) {
+export function AdmitPatientButton({
+  beds,
+  initialPatientEmrId,
+}: {
+  beds: Bed[];
+  initialPatientEmrId?: string;
+}) {
   const router = useRouter();
   const dialogRef = useRef<HTMLDialogElement>(null);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(Boolean(initialPatientEmrId));
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const close = useCallback(() => {
+    if (submitting) return;
+    setOpen(false);
+    setError(null);
+    if (initialPatientEmrId) router.replace("/dashboard/inpatients");
+  }, [initialPatientEmrId, router, submitting]);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -23,16 +36,10 @@ export function AdmitPatientButton({ beds }: { beds: Bed[] }) {
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
-    const handleCancel = () => setOpen(false);
+    const handleCancel = () => close();
     dialog.addEventListener("cancel", handleCancel);
     return () => dialog.removeEventListener("cancel", handleCancel);
-  }, []);
-
-  const close = useCallback(() => {
-    if (submitting) return;
-    setOpen(false);
-    setError(null);
-  }, [submitting]);
+  }, [close]);
 
   const handleBackdropClick = useCallback(
     (event: MouseEvent<HTMLDialogElement>) => {
@@ -58,6 +65,7 @@ export function AdmitPatientButton({ beds }: { beds: Bed[] }) {
         },
       });
       setOpen(false);
+      if (initialPatientEmrId) router.replace("/dashboard/inpatients");
       router.refresh();
     } catch (submitError) {
       setError(
@@ -116,6 +124,7 @@ export function AdmitPatientButton({ beds }: { beds: Bed[] }) {
                 name="patientEmrId"
                 required
                 pattern="EMR\/\d{2}\/\d{2}\/\d{4}"
+                defaultValue={initialPatientEmrId ?? ""}
                 placeholder="EMR/16/05/0001"
                 className="w-full rounded-md border border-line bg-canvas px-3 py-2 text-ink"
               />
