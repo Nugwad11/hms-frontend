@@ -144,3 +144,39 @@ export async function updateStaffAssignments(
     body: assignments,
   });
 }
+
+export interface BulkCategoryItemInput {
+  name: string;
+  key?: string | null;
+  description?: string | null;
+  active?: boolean;
+  sortOrder?: number;
+}
+
+export interface BulkCategoryRowResult {
+  index: number;
+  name: string;
+  key?: string | null;
+  success: boolean;
+  categoryId?: string;
+  error?: string;
+}
+
+export interface BulkCreateCategoriesResult {
+  total: number;
+  createdCount: number;
+  failedCount: number;
+  results: BulkCategoryRowResult[];
+}
+
+/**
+ * Bulk uploads user categories for the current facility.
+ */
+export async function bulkCreateUserCategories(
+  categories: BulkCategoryItemInput[],
+): Promise<BulkCreateCategoriesResult> {
+  return apiFetch<BulkCreateCategoriesResult>("/admin/user-categories/bulk", {
+    method: "POST",
+    body: { categories },
+  });
+}
