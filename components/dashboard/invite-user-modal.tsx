@@ -100,6 +100,7 @@ function InviteUserForm({
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [created, setCreated] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -168,15 +169,25 @@ function InviteUserForm({
     };
 
     try {
-      await apiFetch("/admin/users/invitations", {
+      const result = await apiFetch<{ emailStatus: "accepted" | "not_sent" }>("/admin/users/invitations", {
         method: "POST",
         body: payload,
       });
 
+      if (result.emailStatus === "not_sent") {
+        setCreated(true);
+        setError("Staff account created, but no email was sent because MAIL_DRIVER is set to console. Close this dialog and use Resend invitation after configuring SMTP.");
+        router.refresh();
+        return;
+      }
       onClose();
       router.refresh();
     } catch (err) {
       setError(errorMessage(err));
+      if (err instanceof ApiError && err.code === "mail_delivery_failed") {
+        setCreated(true);
+        router.refresh();
+      }
     } finally {
       setSubmitting(false);
     }
@@ -190,7 +201,7 @@ function InviteUserForm({
             Register staff member
           </h2>
           <p className="mt-0.5 text-[0.8125rem] text-ink-soft">
-            Register a clinician or staff member assigned to a facility department. An email will be sent for them to set their password.
+            Register a clinician or staff member assigned to a facility department. If SMTP is configured, they will receive an email to set their password.
           </p>
         </div>
         <button
@@ -375,14 +386,14 @@ function InviteUserForm({
               disabled={submitting}
               className="inline-flex h-9 items-center justify-center rounded-full border border-line-input bg-canvas px-4 text-sm font-medium text-ink transition-colors hover:border-ink-faint hover:bg-canvas-alt disabled:opacity-60"
             >
-              Cancel
+              {created ? "Close" : "Cancel"}
             </button>
             <button
               type="submit"
-              disabled={submitting || !departmentId || selectedRoleIds.length === 0}
+              disabled={submitting || created || !departmentId || selectedRoleIds.length === 0}
               className="inline-flex h-9 items-center justify-center gap-2 rounded-full bg-ink px-4 text-sm font-medium text-canvas transition-colors hover:bg-brand-800 disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {submitting ? "Registering user..." : "Register user"}
+              {submitting ? "Registering user..." : created ? "Staff created" : "Register user"}
             </button>
           </div>
         </div>

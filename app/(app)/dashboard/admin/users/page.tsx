@@ -9,6 +9,7 @@ import { serverApiFetch } from "@/lib/api-server";
 import { InviteUserButton } from "@/components/dashboard/invite-user-modal";
 import { BulkUploadUsersButton } from "@/components/dashboard/bulk-upload-users-modal";
 import { EditUserButton } from "@/components/dashboard/edit-user-modal";
+import { ResendInvitationButton } from "@/components/dashboard/resend-invitation-button";
 import type { DepartmentRecord } from "@/lib/departments";
 import type { UserCategoryRecord } from "@/lib/user-categories";
 
@@ -274,11 +275,16 @@ export default async function AdminUsersPage({
                       {formatDate(user.createdAt)}
                     </Td>
                     <Td className="whitespace-nowrap text-right">
-                      <EditUserButton
-                        user={user}
-                        departments={departments}
-                        categories={categories}
-                      />
+                      <div className="flex flex-col items-end gap-2">
+                        <EditUserButton
+                          user={user}
+                          departments={departments}
+                          categories={categories}
+                        />
+                        {(user.hasPendingInvitation || user.status === "Pending") && (
+                          <ResendInvitationButton userId={user.id} />
+                        )}
+                      </div>
                     </Td>
                   </tr>
                 ))}
