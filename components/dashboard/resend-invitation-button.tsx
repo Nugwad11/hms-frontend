@@ -1,0 +1,65 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { ApiError } from "@/lib/api-problem";
+import { apiFetch } from "@/lib/api";
+
+interface InvitationResponse {
+  emailStatus: "accepted" | "not_sent";
+}
+
+export function ResendInvitationButton({ userId }: { userId: string }) {
+  const router = useRouter();
+  const [sending, setSending] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  const resend = async () => {
+    setSending(true);
+    setMessage(null);
+    setFailed(false);
+    try {
+      const result = await apiFetch<InvitationResponse>(
+        `/admin/users/${encodeURIComponent(userId)}/invitations`,
+        { method: "POST", body: {} },
+      );
+      setMessage(
+        result.emailStatus === "accepted"
+          ? "SMTP accepted the invitation; inbox delivery is not confirmed."
+          : "No email was sent. Check the mail driver configuration.",
+      );
+      router.refresh();
+    } catch (error) {
+      const detail =
+        error instanceof ApiError
+          ? `${error.message}${error.requestId ? ` (request ${error.requestId})` : ""}`
+          : error instanceof Error
+            ? error.message
+            : "The invitation could not be resent.";
+      setMessage(detail);
+      setFailed(true);
+      router.refresh();
+    } finally {
+      setSending(false);
+    }
+  };
+
+  return (
+    <div className="flex flex-col items-end gap-1">
+      <button
+        type="button"
+        onClick={resend}
+        disabled={sending}
+        className="inline-flex h-8 items-center justify-center rounded-full border border-line-input bg-canvas px-3 text-xs font-medium text-ink transition-colors hover:border-ink-faint hover:bg-canvas-alt disabled:cursor-wait disabled:opacity-60"
+      >
+        {sending ? "Sending..." : "Resend invitation"}
+      </button>
+      {message && (
+        <p role={failed ? "alert" : "status"} className={`max-w-64 text-right text-xs ${failed ? "text-red-700" : "text-ink-soft"}`}>
+          {message}
+        </p>
+      )}
+    </div>
+  );
+}
