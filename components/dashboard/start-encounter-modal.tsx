@@ -322,11 +322,13 @@ export function StartEncounterModal({
   onClose,
   clinics,
   clinicians,
+  defaultClinic,
 }: {
   open: boolean;
   onClose: () => void;
   clinics: string[];
   clinicians: ClinicianOption[];
+  defaultClinic?: string;
 }) {
   const router = useRouter();
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -443,8 +445,11 @@ export function StartEncounterModal({
 
           {clinics.length > 0 ? (
             <Field label="Clinic" htmlFor="encounter-clinic">
-              <select id="encounter-clinic" name="clinic" defaultValue="" className={ctrl}>
-                <option value="">— Unassigned —</option>
+              <select id="encounter-clinic" name="clinic" defaultValue={defaultClinic ?? ""} className={ctrl}>
+                {!defaultClinic && <option value="">— Unassigned —</option>}
+                {defaultClinic && !clinics.includes(defaultClinic) && (
+                  <option value={defaultClinic}>{defaultClinic}</option>
+                )}
                 {clinics.map((clinic) => (
                   <option key={clinic} value={clinic}>
                     {clinic}
@@ -462,6 +467,7 @@ export function StartEncounterModal({
                 id="encounter-clinic"
                 name="clinic"
                 maxLength={200}
+                defaultValue={defaultClinic}
                 placeholder="e.g. General Outpatient"
                 className={ctrl}
               />

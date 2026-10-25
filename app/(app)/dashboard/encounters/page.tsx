@@ -48,9 +48,10 @@ export const metadata: Metadata = {
 export default async function EncountersPage({
   searchParams,
 }: {
-  searchParams: Promise<{ state?: string }>;
+  searchParams: Promise<{ state?: string; clinic?: string }>;
 }) {
-  const { state } = await searchParams;
+  const { state, clinic } = await searchParams;
+  const isGopd = clinic === "gopd";
 
   const encounters = await getEncounters();
 
@@ -63,6 +64,10 @@ export default async function EncountersPage({
   ]);
 
   const clinicOptions = clinics.map((clinic) => clinic.name);
+  const gopdClinic =
+    clinicOptions.find((name) => /general outpatient|gopd/i.test(name)) ??
+    "General Outpatient";
+  if (isGopd && !clinicOptions.includes(gopdClinic)) clinicOptions.push(gopdClinic);
   const clinicianOptions: ClinicianOption[] = staff
     .filter((user) => user.status === "Active")
     .map((user) => ({
@@ -74,6 +79,7 @@ export default async function EncountersPage({
 
   const states = ["Scheduled", "Checked in", "In progress", "Completed", "Cancelled"] as const;
   const rows = encounters
+    .filter((e) => !isGopd || /general outpatient|gopd/i.test(e.clinic ?? ""))
     .filter((e) => (state ? e.state === state : true))
     .sort((a, b) => {
       // Anything still open sorts first, most recent first within each group.
@@ -82,24 +88,29 @@ export default async function EncountersPage({
       return diff !== 0 ? diff : b.scheduledAt.localeCompare(a.scheduledAt);
     });
 
-  const open = encounters.filter(
+  const visibleEncounters = encounters.filter((e) => !isGopd || /general outpatient|gopd/i.test(e.clinic ?? ""));
+  const open = visibleEncounters.filter(
     (e) => e.state === "Scheduled" || e.state === "Checked in" || e.state === "In progress",
   );
 
   return (
     <div className="mx-auto max-w-[100rem] space-y-8">
       <PageHeader
-        eyebrow="Medical Encounter"
-        title="Encounters"
-        description="Eleven-step clerking from chief complaint through to sign and close. Each encounter belongs to a patient, clinic and clinician."
+        eyebrow={isGopd ? "Outpatient Care" : "Medical Encounter"}
+        title={isGopd ? "GOPD" : "Encounters"}
+        description={
+          isGopd
+            ? "General Outpatient encounters with direct access to the patient chart, observations, prescriptions and inpatient admission."
+            : "Eleven-step clerking from chief complaint through to sign and close. Each encounter belongs to a patient, clinic and clinician."
+        }
         meta={
           <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
             <MetaPair label="Open">{open.length}</MetaPair>
             <MetaPair label="Awaiting charting">
-              {encounters.filter((e) => e.state === "Checked in").length}
+              {visibleEncounters.filter((e) => e.state === "Checked in").length}
             </MetaPair>
             <MetaPair label="In progress">
-              {encounters.filter((e) => e.state === "In progress").length}
+              {visibleEncounters.filter((e) => e.state === "In progress").length}
             </MetaPair>
           </div>
         }
@@ -108,24 +119,33 @@ export default async function EncountersPage({
             canWrite={canWrite}
             clinics={clinicOptions}
             clinicians={clinicianOptions}
+            defaultClinic={isGopd ? gopdClinic : undefined}
           />
         }
       />
 
       <Panel>
         <PanelHeader
-          title="Encounter list"
+          title={isGopd ? "GOPD patient queue" : "Encounter list"}
           count={rows.length}
-          description="Open encounters are listed first."
+          description={
+            isGopd
+              ? "Use the patient links to review observations and prescriptions, or start an admission through Inpatient Care."
+              : "Open encounters are listed first."
+          }
           action={
             <div className="flex flex-wrap items-center gap-1.5">
-              <FilterPill label="All" active={!state} href="/dashboard/encounters" />
+              <FilterPill
+                label="All"
+                active={!state}
+                href={isGopd ? "/dashboard/encounters?clinic=gopd" : "/dashboard/encounters"}
+              />
               {states.map((option) => (
                 <FilterPill
                   key={option}
                   label={option}
                   active={state === option}
-                  href={`/dashboard/encounters?state=${encodeURIComponent(option)}`}
+                  href={`/dashboard/encounters?${isGopd ? "clinic=gopd&" : ""}state=${encodeURIComponent(option)}`}
                 />
               ))}
             </div>
@@ -146,6 +166,7 @@ export default async function EncountersPage({
                   <Th>Charting</Th>
                   <Th>Diagnosis</Th>
                   <Th>Status</Th>
+                  {isGopd && <Th>Linked care</Th>}
                 </tr>
               </thead>
               <tbody>
@@ -213,6 +234,30 @@ export default async function EncountersPage({
                     <Td>
                       <StatusBadge status={encounter.state} />
                     </Td>
+                    {isGopd && (
+                      <Td>
+                        <div className="flex flex-wrap gap-2">
+                          <Link
+                            href={`/dashboard/patients/${encodeURIComponent(encounter.patientEmrId)}?tab=vitals`}
+                            className="text-xs font-medium text-brand-700 hover:underline"
+                          >
+                            Vitals
+                          </Link>
+                          <Link
+                            href={`/dashboard/patients/${encodeURIComponent(encounter.patientEmrId)}?tab=regimen`}
+                            className="text-xs font-medium text-brand-700 hover:underline"
+                          >
+                            Prescriptions
+                          </Link>
+                          <Link
+                            href={`/dashboard/inpatients?patient=${encodeURIComponent(encounter.patientEmrId)}`}
+                            className="text-xs font-medium text-brand-700 hover:underline"
+                          >
+                            Admit / bed
+                          </Link>
+                        </div>
+                      </Td>
+                    )}
                   </tr>
                 ))}
               </tbody>
@@ -251,7 +296,7 @@ export default async function EncountersPage({
           description="Encounters started and concluded today, in order."
         />
         <ul className="divide-y divide-line">
-          {encounters
+          {visibleEncounters
             .filter((e) => e.startedAt && e.startedAt.startsWith("2016-05-04"))
             .map((encounter) => (
               <li key={encounter.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3">

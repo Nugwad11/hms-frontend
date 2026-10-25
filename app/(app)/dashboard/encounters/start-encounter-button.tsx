@@ -18,10 +18,12 @@ export function StartEncounterButton({
   canWrite,
   clinics,
   clinicians,
+  defaultClinic,
 }: {
   canWrite: boolean;
   clinics: string[];
   clinicians: ClinicianOption[];
+  defaultClinic?: string;
 }) {
   const [open, setOpen] = useState(false);
 
@@ -42,6 +44,7 @@ export function StartEncounterButton({
           onClose={() => setOpen(false)}
           clinics={clinics}
           clinicians={clinicians}
+          defaultClinic={defaultClinic}
         />
       )}
     </>

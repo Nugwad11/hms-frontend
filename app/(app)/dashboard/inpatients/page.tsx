@@ -23,9 +23,9 @@ export const metadata: Metadata = {
 export default async function InpatientsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ tab?: string }>;
+  searchParams: Promise<{ tab?: string; patient?: string }>;
 }) {
-  const { tab } = await searchParams;
+  const { tab, patient } = await searchParams;
   const active = tab ?? "board";
   const [wards, admissions, vitalReadings] = await Promise.all([
     getWards(),
@@ -79,7 +79,10 @@ export default async function InpatientsPage({
           </div>
         }
         actions={
-          <AdmitPatientButton beds={allBeds.filter((bed) => bed.status === "Available")} />
+          <AdmitPatientButton
+            beds={allBeds.filter((bed) => bed.status === "Available")}
+            initialPatientEmrId={patient}
+          />
         }
       />
 

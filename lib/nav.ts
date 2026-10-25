@@ -56,6 +56,7 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { label: "Find & Create", href: "/dashboard/patients", icon: UserSearch },
       { label: "Appointments", href: "/dashboard/appointments", icon: CalendarDays },
+      { label: "GOPD", href: "/dashboard/encounters?clinic=gopd", icon: Stethoscope },
       { label: "Encounters", href: "/dashboard/encounters", icon: Stethoscope },
     ],
   },

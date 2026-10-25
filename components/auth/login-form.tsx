@@ -29,7 +29,13 @@ function signInMessage(error: unknown): string {
   return "We could not reach the server. Check your connection and try again.";
 }
 
-export function LoginForm({ next }: { next?: string }) {
+export function LoginForm({
+  next,
+  passwordChanged = false,
+}: {
+  next?: string;
+  passwordChanged?: boolean;
+}) {
   const router = useRouter();
   const [errors, setErrors] = useState<Errors>({});
   const [submitting, setSubmitting] = useState(false);
@@ -58,9 +64,9 @@ export function LoginForm({ next }: { next?: string }) {
 
     setSubmitting(true);
     try {
-      await login({ email: email.trim(), password, remember });
+      const session = await login({ email: email.trim(), password, remember });
       // Full navigation so the server layout re-reads the fresh session cookie.
-      router.replace(safeNext(next));
+      router.replace(session.mustChangePassword ? "/change-password" : safeNext(next));
       router.refresh();
     } catch (error) {
       // Field-level problems (if any) bind to the inputs; the summary always shows.
@@ -87,6 +93,14 @@ export function LoginForm({ next }: { next?: string }) {
       </div>
 
       <form onSubmit={handleSubmit} noValidate className="space-y-5">
+        {passwordChanged && (
+          <p
+            role="status"
+            className="rounded-lg border border-success-200 bg-success-50 px-3.5 py-2.5 text-[0.8125rem] text-success-800"
+          >
+            Password updated. Sign in with your new password to continue.
+          </p>
+        )}
         <div className="space-y-2">
           <Label htmlFor="email">Work email</Label>
           <Input
