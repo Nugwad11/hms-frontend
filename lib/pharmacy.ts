@@ -28,3 +28,39 @@ export function getPrescriptions(patient?: string): Promise<Prescription[]> {
 export function getDrugBatches(): Promise<DrugBatch[]> {
   return serverApiFetch<DrugBatch[]>("/drugs/batches");
 }
+
+export interface PharmacyDrug {
+  id: string;
+  generic: string;
+  brand: string;
+  strength: string;
+  unit: string;
+  packSize: number;
+  unitPrice: number;
+  requiresColdChain: boolean;
+  controlled: boolean;
+}
+
+export interface PharmacyStockBatch {
+  id: string;
+  drugId: string;
+  generic: string;
+  brand: string;
+  strength: string;
+  unit: string;
+  batchNo: string;
+  expiry: string;
+  stock: number;
+  reserved: number;
+  unitPrice: number;
+  supplier: string | null;
+  receivedAt: string;
+}
+
+export function getPharmacyDrugs(): Promise<PharmacyDrug[]> {
+  return serverApiFetch<PharmacyDrug[]>("/drugs");
+}
+
+export function getPharmacyStock(): Promise<PharmacyStockBatch[]> {
+  return serverApiFetch<PharmacyStockBatch[]>("/drugs/batches/stock");
+}
