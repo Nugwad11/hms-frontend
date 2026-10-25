@@ -22,7 +22,7 @@ export function ResendInvitationButton({ userId }: { userId: string }) {
     try {
       const result = await apiFetch<InvitationResponse>(
         `/admin/users/${encodeURIComponent(userId)}/invitations`,
-        { method: "POST", body: {} },
+        { method: "POST" },
       );
       setMessage(
         result.emailStatus === "accepted"
