@@ -11,6 +11,8 @@ import {
 import { getMedicalReports } from "@/lib/medical-reports";
 import type { MedicalReport } from "@/lib/types";
 import { MedicalReportDownloadButton } from "@/components/dashboard/medical-report-download-button";
+import { MedicalReportsPatientFilter } from "./patient-filter";
+import { NewMedicalReportModal } from "./new-medical-report-modal";
 
 /**
  * Medical Report module.
@@ -26,13 +28,14 @@ export const metadata: Metadata = {
 export default async function MedicalReportsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ state?: string }>;
+  searchParams: Promise<{ state?: string; patient?: string | string[] }>;
 }) {
-  const { state } = (await searchParams) ?? {};
+  const { state, patient: rawPatient } = (await searchParams) ?? {};
+  const patient = typeof rawPatient === "string" ? rawPatient : "";
   let medicalReports: MedicalReport[] = [];
 
   try {
-    medicalReports = await getMedicalReports();
+    medicalReports = await getMedicalReports(patient || undefined);
   } catch (err) {
     console.error("Failed to load medical reports:", err);
   }
@@ -43,13 +46,16 @@ export default async function MedicalReportsPage({
   const reportsById = new Map(medicalReports.map((report) => [report.id, report]));
 
   return (
-    <ModuleList
-      config={{
+    <div className="mx-auto max-w-[100rem] space-y-5">
+      <MedicalReportsPatientFilter patient={patient} state={state} />
+      <ModuleList
+        config={{
         eyebrow: "Medical Report",
         title: "Medical reports",
         description:
           "Report requests record the business centre, the medical examination, and the referring person or referral company. Notes are added before a report is approved.",
         actionLabel: "New medical report",
+        actionElement: <NewMedicalReportModal />,
         meta: [
           { label: "Requests", value: medicalReports.length },
           { label: "Open", value: medicalReports.filter((r) => r.state === "Open").length },
@@ -71,9 +77,10 @@ export default async function MedicalReportsPage({
           const report = reportsById.get(String(row.id));
           return report ? <MedicalReportDownloadButton report={report} /> : null;
         },
-      }}
-      emptyTitle="No medical report requests"
-      emptyDescription="Report requests raised against a business centre appear here."
-    />
+        }}
+        emptyTitle="No medical report requests"
+        emptyDescription="Report requests raised against a business centre appear here."
+      />
+    </div>
   );
 }
