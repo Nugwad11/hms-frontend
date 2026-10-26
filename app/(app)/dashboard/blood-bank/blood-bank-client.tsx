@@ -5,6 +5,7 @@ import { buttonClasses } from "@/components/ui/button";
 import { Panel, PanelHeader, Td, Th } from "@/components/ui/panel";
 import { Check, Droplet } from "@/components/ui/icons";
 import { apiFetch } from "@/lib/api";
+import { PatientEmrSearchInput } from "@/components/dashboard/patient-emr-search-input";
 
 export type BloodGroup = "A+" | "A-" | "B+" | "B-" | "AB+" | "AB-" | "O+" | "O-";
 export type BloodComponent =
@@ -796,14 +797,15 @@ export function BloodBankClient({
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-xs font-semibold text-ink">Patient EMR Number</label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="e.g. EMR/16/05/0122"
+                  <label htmlFor="transfusion-patient-emr" className="text-xs font-semibold text-ink">Patient EMR Number</label>
+                  <PatientEmrSearchInput
+                    id="transfusion-patient-emr"
                     value={reqEmr}
-                    onChange={(e) => setReqEmr(e.target.value)}
-                    className="w-full rounded-lg border border-line-input bg-canvas px-3 py-2 text-sm font-mono text-ink focus:border-brand-500 focus:outline-none"
+                    onChange={setReqEmr}
+                    onSelect={(patient) => setReqPatient(patient.name)}
+                    required
+                    placeholder="Search by EMR ID, name or phone"
+                    className="w-full rounded-lg border border-line-input bg-canvas py-2 pl-9 pr-3 text-sm text-ink focus:border-brand-500 focus:outline-none"
                   />
                 </div>
               </div>

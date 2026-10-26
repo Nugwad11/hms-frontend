@@ -29,6 +29,7 @@ import {
 } from "@/components/ui/icons";
 import { formatDateTime } from "@/lib/format";
 import { apiFetch } from "@/lib/api";
+import { PatientEmrSearchInput } from "@/components/dashboard/patient-emr-search-input";
 import type { ClinicalTask, ClinicalTaskCategory, SpecialEvent } from "@/lib/types";
 import type { PatientRef } from "@/lib/patients";
 
@@ -840,7 +841,7 @@ export function ClinicalTasksClient({
             <form onSubmit={handleCreateTask} className="space-y-4 px-6 py-5">
               {/* Patient Selector */}
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-ink-soft mb-1.5">
+                <label htmlFor="special-event-patient-emr" className="block text-xs font-semibold uppercase tracking-wider text-ink-soft mb-1.5">
                   Target Patient <span className="text-danger-600">*</span>
                 </label>
                 {selectedPatient ? (
@@ -1282,12 +1283,12 @@ export function ClinicalTasksClient({
                 <label className="block text-xs font-semibold uppercase tracking-wider text-ink-soft mb-1.5">
                   Associated Patient EMR ID (Optional)
                 </label>
-                <input
-                  type="text"
-                  placeholder="e.g. EMR/16/05/0001 (leave empty for general ward event)"
+                <PatientEmrSearchInput
+                  id="special-event-patient-emr"
                   value={eventPatientEmr}
-                  onChange={(e) => setEventPatientEmr(e.target.value)}
-                  className="w-full rounded-md border border-line bg-canvas px-3 py-2 text-xs font-mono text-ink outline-none"
+                  onChange={setEventPatientEmr}
+                  placeholder="Search patient or leave empty for a general ward event"
+                  className="w-full rounded-md border border-line bg-canvas py-2 pl-9 pr-3 text-xs text-ink outline-none focus:border-brand-500"
                 />
               </div>
 

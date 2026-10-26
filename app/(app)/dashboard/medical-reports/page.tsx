@@ -11,6 +11,7 @@ import {
 import { getMedicalReports } from "@/lib/medical-reports";
 import { NewMedicalReportButton } from "@/components/dashboard/new-medical-report-button";
 import type { MedicalReport } from "@/lib/types";
+import { MedicalReportDownloadButton } from "@/components/dashboard/medical-report-download-button";
 
 /**
  * Medical Report module.
@@ -40,6 +41,7 @@ export default async function MedicalReportsPage({
   const rows = (state ? medicalReports.filter((r) => r.state === state) : medicalReports) as unknown as Array<
     Record<string, unknown>
   >;
+  const reportsById = new Map(medicalReports.map((report) => [report.id, report]));
 
   return (
     <ModuleList
@@ -67,6 +69,10 @@ export default async function MedicalReportsPage({
           { key: "state", header: "Status", render: statusCell("state") },
         ],
         rows,
+        action: (row) => {
+          const report = reportsById.get(String(row.id));
+          return report ? <MedicalReportDownloadButton report={report} /> : null;
+        },
       }}
       emptyTitle="No medical report requests"
       emptyDescription="Report requests raised against a business centre appear here."
