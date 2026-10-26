@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { buttonClasses } from "@/components/ui/button";
 import { apiFetch } from "@/lib/api";
 import type { Admission, Bed } from "@/lib/types";
+import { PatientEmrSearchInput } from "@/components/dashboard/patient-emr-search-input";
 
 export function AdmitPatientButton({
   beds,
@@ -16,6 +17,7 @@ export function AdmitPatientButton({
   const router = useRouter();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(Boolean(initialPatientEmrId));
+  const [patientEmrId, setPatientEmrId] = useState(initialPatientEmrId ?? "");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -118,15 +120,15 @@ export function AdmitPatientButton({
 
         <form onSubmit={handleSubmit} className="min-h-0 flex-1 overflow-y-auto">
           <div className="space-y-4 px-6 py-5">
-            <label className="block space-y-1.5 text-sm text-ink-soft">
+            <label htmlFor="admission-patient-emr-id" className="block space-y-1.5 text-sm text-ink-soft">
               <span>Patient EMR ID</span>
-              <input
+              <PatientEmrSearchInput
+                id="admission-patient-emr-id"
                 name="patientEmrId"
                 required
-                pattern="EMR\/\d{2}\/\d{2}\/\d{4}"
-                defaultValue={initialPatientEmrId ?? ""}
-                placeholder="EMR/16/05/0001"
-                className="w-full rounded-md border border-line bg-canvas px-3 py-2 text-ink"
+                value={patientEmrId}
+                onChange={setPatientEmrId}
+                placeholder="Search by EMR ID, name or phone"
               />
             </label>
             <label className="block space-y-1.5 text-sm text-ink-soft">

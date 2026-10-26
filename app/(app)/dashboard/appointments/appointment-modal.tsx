@@ -1,8 +1,9 @@
 "use client";
 
-import { type MouseEvent, useCallback, useEffect, useRef } from "react";
+import { type MouseEvent, useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { buttonClasses } from "@/components/ui/button";
+import { PatientEmrSearchInput } from "@/components/dashboard/patient-emr-search-input";
 
 export interface DepartmentOption {
   id: string;
@@ -22,6 +23,7 @@ export function AppointmentModal({
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const router = useRouter();
+  const [patientEmrId, setPatientEmrId] = useState("");
 
   const close = useCallback(() => {
     router.replace("/dashboard/appointments");
@@ -80,9 +82,11 @@ export function AppointmentModal({
         <div className="grid gap-4 px-6 py-5 md:grid-cols-2">
           <label className="space-y-2 text-sm text-ink-soft">
             <span>Patient EMR ID</span>
-            <input
+            <PatientEmrSearchInput
+              id="appointment-patient-emr-id"
               name="patientEmrId"
-              className="w-full rounded-md border border-line bg-canvas px-3 py-2 text-ink"
+              value={patientEmrId}
+              onChange={setPatientEmrId}
               required
             />
           </label>

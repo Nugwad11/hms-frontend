@@ -10,6 +10,7 @@ import {
 import { useRouter } from "next/navigation";
 import { ApiError } from "@/lib/api-problem";
 import { admitPatientToBed, type DetailedBed } from "@/lib/wards";
+import { PatientEmrSearchInput } from "@/components/dashboard/patient-emr-search-input";
 
 const ctrl =
   "w-full rounded-lg border border-line-input bg-canvas px-3 py-2 text-[0.9375rem] text-ink placeholder:text-ink-faint/80 transition-colors focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-500/10 hover:border-ink-faint disabled:bg-canvas-alt disabled:text-ink-faint";
@@ -152,14 +153,13 @@ function AdmitToBedForm({
             <label htmlFor="patient-emr-id" className="block text-[0.8125rem] font-medium text-ink">
               Patient EMR ID <span className="ml-0.5 text-danger-600">*</span>
             </label>
-            <input
+            <PatientEmrSearchInput
               id="patient-emr-id"
-              required
-              pattern="EMR\/\d{2}\/\d{2}\/\d{4}"
-              placeholder="e.g. EMR/16/05/0001"
               value={patientEmrId}
-              onChange={(e) => setPatientEmrId(e.target.value)}
-              className={ctrl}
+              onChange={setPatientEmrId}
+              required
+              placeholder="Search by EMR ID, name or phone"
+              className={ctrl.replace("px-3", "pl-9 pr-3")}
             />
             <p className="text-[0.75rem] text-ink-faint">
               Format must be EMR/YY/MM/NNNN.
