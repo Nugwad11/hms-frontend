@@ -27,7 +27,6 @@ export interface ListConfig {
   title: string;
   description: string;
   actionLabel: string;
-  actionElement?: ReactNode;
   meta?: Array<{ label: string; value: React.ReactNode }>;
   columns: ListColumn[];
   rows: Array<Record<string, unknown>>;
