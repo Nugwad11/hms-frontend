@@ -21,6 +21,7 @@ import type { MedicalReport } from "./types";
  * "no report requests" when the read failed could quietly strand a request.
  * The error propagates to the app-level `error.tsx`.
  */
-export function getMedicalReports(): Promise<MedicalReport[]> {
-  return serverApiFetch<MedicalReport[]>("/medical-reports");
+export function getMedicalReports(patient?: string): Promise<MedicalReport[]> {
+  const query = patient ? `?patient=${encodeURIComponent(patient)}` : "";
+  return serverApiFetch<MedicalReport[]>(`/medical-reports${query}`);
 }

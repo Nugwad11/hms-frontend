@@ -34,6 +34,8 @@ export interface ListConfig {
   idKey: string;
   /** Optional per-row actions. */
   action?: (row: Record<string, unknown>) => React.ReactNode;
+  /** Override the default inert header action with a real workflow control. */
+  actionElement?: React.ReactNode;
 }
 
 export function ModuleList({
