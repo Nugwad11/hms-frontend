@@ -9,6 +9,7 @@ import {
   textCell,
 } from "../module-list";
 import { getMedicalReports } from "@/lib/medical-reports";
+import { NewMedicalReportButton } from "@/components/dashboard/new-medical-report-button";
 import type { MedicalReport } from "@/lib/types";
 import { MedicalReportDownloadButton } from "@/components/dashboard/medical-report-download-button";
 import { MedicalReportsPatientFilter } from "./patient-filter";
@@ -55,7 +56,7 @@ export default async function MedicalReportsPage({
         description:
           "Report requests record the business centre, the medical examination, and the referring person or referral company. Notes are added before a report is approved.",
         actionLabel: "New medical report",
-        actionElement: <NewMedicalReportModal />,
+        actionElement: <NewMedicalReportButton />,
         meta: [
           { label: "Requests", value: medicalReports.length },
           { label: "Open", value: medicalReports.filter((r) => r.state === "Open").length },

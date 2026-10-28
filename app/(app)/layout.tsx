@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { Metadata } from "next";
+import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/app-shell/app-shell";
 import { ShellFallback } from "@/components/app-shell/shell-fallback";
@@ -59,6 +60,12 @@ function isDynamicServerUsage(error: unknown): boolean {
 }
 
 export default async function DashboardLayout({ children }: { children: ReactNode }) {
+  // The facility date must be evaluated per request rather than frozen during
+  // prerendering. Use local calendar fields to reflect the hospital's timezone.
+  await connection();
+  const now = new Date();
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+
   let session: SessionProfile | null = null;
   try {
     session = await getSession();
@@ -100,7 +107,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
       counts={counts}
       patients={refs}
       alerts={alerts}
-      facilityDate={formatDateLong(TODAY)}
+      facilityDate={formatDateLong(today)}
     >
       {children}
     </AppShell>

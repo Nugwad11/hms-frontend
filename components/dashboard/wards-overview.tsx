@@ -108,13 +108,6 @@ export function WardsOverview({ initialWards }: { initialWards: DetailedWard[] }
           )}
         </div>
 
-        <div className="flex items-center gap-2">
-          <AddWardButton
-            onSuccess={(newWard: DetailedWard) => {
-              setWards((prev) => [newWard, ...prev]);
-            }}
-          />
-        </div>
       </div>
 
       {deleteError && (

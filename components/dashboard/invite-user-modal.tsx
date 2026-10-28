@@ -9,7 +9,7 @@ import {
   useState,
 } from "react";
 import { useRouter } from "next/navigation";
-import { ApiError } from "@/lib/api-problem";
+import { ApiError, staffNumberErrorMessage } from "@/lib/api-problem";
 import { apiFetch } from "@/lib/api";
 import { buttonClasses } from "@/components/ui/button";
 import type { DepartmentRecord } from "@/lib/departments";
@@ -57,6 +57,8 @@ function Field({
 }
 
 function errorMessage(error: unknown): string {
+  const staffNumberMessage = staffNumberErrorMessage(error);
+  if (staffNumberMessage) return staffNumberMessage;
   if (error instanceof ApiError) {
     return `${error.message}${error.requestId ? ` (request ${error.requestId})` : ""}`;
   }
