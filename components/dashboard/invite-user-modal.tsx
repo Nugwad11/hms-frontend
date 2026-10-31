@@ -12,6 +12,7 @@ import { useRouter } from "next/navigation";
 import { ApiError, staffNumberErrorMessage } from "@/lib/api-problem";
 import { apiFetch } from "@/lib/api";
 import { buttonClasses } from "@/components/ui/button";
+import { Check, Close } from "@/components/ui/icons";
 import type { DepartmentRecord } from "@/lib/departments";
 
 interface RoleOption {
@@ -67,11 +68,13 @@ function errorMessage(error: unknown): string {
 
 function InviteUserForm({
   onClose,
+  onSuccess,
   preloadedDepartments,
   preloadedRoles,
   preloadedCategories,
 }: {
   onClose: () => void;
+  onSuccess?: (message: string) => void;
   preloadedDepartments?: DepartmentRecord[];
   preloadedRoles?: RoleOption[];
   preloadedCategories?: CategoryOption[];
@@ -102,8 +105,6 @@ function InviteUserForm({
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [created, setCreated] = useState(false);
-  const [temporaryPassword, setTemporaryPassword] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -172,30 +173,16 @@ function InviteUserForm({
     };
 
     try {
-      const result = await apiFetch<{
+      await apiFetch<{
         emailStatus: "accepted" | "not_sent" | "failed";
         temporaryPassword?: string;
       }>("/admin/users/invitations", { method: "POST", body: payload });
 
-      if (result.emailStatus !== "accepted") {
-        setCreated(true);
-        setTemporaryPassword(result.temporaryPassword ?? null);
-        setError(result.temporaryPassword
-          ? result.emailStatus === "failed"
-            ? "Staff account created, but email delivery failed. Provide this one-time password securely; the staff member must change it after signing in."
-            : "Staff account created, but MAIL_DRIVER is set to console, so no email was sent. Provide this one-time password securely; the staff member must change it after signing in."
-          : "Staff account was created, but the activation email was not sent. Configure SMTP, then use Resend invitation to try again.");
-        router.refresh();
-        return;
-      }
+      onSuccess?.("Staff member registered successfully.");
       onClose();
       router.refresh();
     } catch (err) {
       setError(errorMessage(err));
-      if (err instanceof ApiError && err.code === "mail_delivery_failed") {
-        setCreated(true);
-        router.refresh();
-      }
     } finally {
       setSubmitting(false);
     }
@@ -387,17 +374,6 @@ function InviteUserForm({
               {error}
             </p>
           )}
-          {temporaryPassword && (
-            <div className="mb-3 rounded-lg border border-warn-300 bg-warn-50 p-3">
-              <p className="text-xs font-medium text-warn-900">One-time temporary password</p>
-              <code className="mt-1 block select-all break-all font-mono text-sm text-ink">
-                {temporaryPassword}
-              </code>
-              <p className="mt-1 text-xs text-warn-800">
-                This is shown only now. Share it with the staff member through a secure channel.
-              </p>
-            </div>
-          )}
           <div className="flex items-center justify-end gap-2">
             <button
               type="button"
@@ -405,14 +381,14 @@ function InviteUserForm({
               disabled={submitting}
               className="inline-flex h-9 items-center justify-center rounded-full border border-line-input bg-canvas px-4 text-sm font-medium text-ink transition-colors hover:border-ink-faint hover:bg-canvas-alt disabled:opacity-60"
             >
-              {created ? "Close" : "Cancel"}
+              Cancel
             </button>
             <button
               type="submit"
-              disabled={submitting || created || !departmentId || selectedRoleIds.length === 0}
+              disabled={submitting || !departmentId || selectedRoleIds.length === 0}
               className="inline-flex h-9 items-center justify-center gap-2 rounded-full bg-ink px-4 text-sm font-medium text-canvas transition-colors hover:bg-brand-800 disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {submitting ? "Registering user..." : created ? "Staff created" : "Register user"}
+              {submitting ? "Registering user..." : "Register user"}
             </button>
           </div>
         </div>
@@ -424,12 +400,14 @@ function InviteUserForm({
 export function InviteUserModal({
   open,
   onClose,
+  onSuccess,
   preloadedDepartments,
   preloadedRoles,
   preloadedCategories,
 }: {
   open: boolean;
   onClose: () => void;
+  onSuccess?: (message: string) => void;
   preloadedDepartments?: DepartmentRecord[];
   preloadedRoles?: RoleOption[];
   preloadedCategories?: CategoryOption[];
@@ -473,6 +451,7 @@ export function InviteUserModal({
       {open && (
         <InviteUserForm
           onClose={onClose}
+          onSuccess={onSuccess}
           preloadedDepartments={preloadedDepartments}
           preloadedRoles={preloadedRoles}
           preloadedCategories={preloadedCategories}
@@ -486,12 +465,27 @@ export function RegisterUserButton({
   departments,
   roles,
   categories,
+  onSuccess,
 }: {
   departments?: DepartmentRecord[];
   roles?: RoleOption[];
   categories?: CategoryOption[];
+  onSuccess?: (message: string) => void;
 }) {
   const [open, setOpen] = useState(false);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (toastMessage) {
+      const timer = setTimeout(() => setToastMessage(null), 4000);
+      return () => clearTimeout(timer);
+    }
+  }, [toastMessage]);
+
+  const handleSuccess = (msg: string) => {
+    setToastMessage(msg);
+    onSuccess?.(msg);
+  };
 
   return (
     <>
@@ -502,9 +496,27 @@ export function RegisterUserButton({
       >
         Register user
       </button>
+
+      {/* Persistent Toast notification on success */}
+      {toastMessage && (
+        <div className="fixed bottom-5 right-5 z-50 flex items-center gap-3 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-emerald-900 shadow-lg transition-all animate-in fade-in slide-in-from-bottom-2">
+          <Check className="size-5 text-emerald-600" />
+          <span className="text-sm font-medium">{toastMessage}</span>
+          <button
+            type="button"
+            onClick={() => setToastMessage(null)}
+            className="ml-2 text-ink-faint hover:text-ink"
+            aria-label="Dismiss toast"
+          >
+            <Close className="size-4" />
+          </button>
+        </div>
+      )}
+
       <InviteUserModal
         open={open}
         onClose={() => setOpen(false)}
+        onSuccess={handleSuccess}
         preloadedDepartments={departments}
         preloadedRoles={roles}
         preloadedCategories={categories}
