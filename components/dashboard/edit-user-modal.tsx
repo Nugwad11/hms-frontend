@@ -10,10 +10,17 @@ import {
 } from "react";
 import { useRouter } from "next/navigation";
 import { ApiError, staffNumberErrorMessage } from "@/lib/api-problem";
+import { apiFetch } from "@/lib/api";
 import { buttonClasses } from "@/components/ui/button";
 import { updateStaffAssignments } from "@/lib/user-categories";
 import type { DepartmentRecord } from "@/lib/departments";
 import type { UserCategoryRecord } from "@/lib/user-categories";
+
+export interface RoleSummaryOption {
+  id: string;
+  key: string;
+  name: string;
+}
 
 const inputClass =
   "w-full rounded-lg border border-line-input bg-canvas px-3 py-2 text-[0.875rem] text-ink placeholder:text-ink-faint/80 transition-colors focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-500/10 hover:border-ink-faint disabled:bg-canvas-alt disabled:text-ink-faint";
@@ -60,18 +67,21 @@ export interface EditableUserSummary {
   staffNumber: string | null;
   department: { id: string; name: string } | null;
   category: { id: string; name: string } | null;
+  roles?: { id: string; key: string; name: string }[];
 }
 
 function EditUserForm({
   user,
   departments = [],
   categories = [],
+  roles = [],
   onClose,
   onSaved,
 }: {
   user: EditableUserSummary;
   departments: DepartmentRecord[];
   categories: UserCategoryRecord[];
+  roles?: RoleSummaryOption[];
   onClose: () => void;
   onSaved?: () => void;
 }) {
@@ -82,9 +92,18 @@ function EditUserForm({
   const [title, setTitle] = useState(user.title ?? "");
   const [speciality, setSpeciality] = useState(user.speciality ?? "");
   const [staffNumber, setStaffNumber] = useState(user.staffNumber ?? "");
+  const [selectedRoleIds, setSelectedRoleIds] = useState<string[]>(
+    () => user.roles?.map((r) => r.id) ?? [],
+  );
 
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+
+  const toggleRole = (roleId: string) => {
+    setSelectedRoleIds((prev) =>
+      prev.includes(roleId) ? prev.filter((id) => id !== roleId) : [...prev, roleId],
+    );
+  };
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -95,15 +114,28 @@ function EditUserForm({
       return;
     }
 
+    if (roles.length > 0 && selectedRoleIds.length === 0) {
+      setFormError("A staff member must have at least one role assigned.");
+      return;
+    }
+
     setSubmitting(true);
     try {
-      await updateStaffAssignments(user.id, {
-        departmentId,
-        categoryId: categoryId || null,
-        title: title.trim() || null,
-        speciality: speciality.trim() || null,
-        staffNumber: staffNumber.trim() || null,
-      });
+      await Promise.all([
+        updateStaffAssignments(user.id, {
+          departmentId,
+          categoryId: categoryId || null,
+          title: title.trim() || null,
+          speciality: speciality.trim() || null,
+          staffNumber: staffNumber.trim() || null,
+        }),
+        roles.length > 0
+          ? apiFetch(`/admin/users/${user.id}/roles`, {
+              method: "PUT",
+              body: { roleIds: selectedRoleIds },
+            })
+          : Promise.resolve(),
+      ]);
 
       router.refresh();
       onSaved?.();
@@ -220,6 +252,36 @@ function EditUserForm({
             className={inputClass}
           />
         </Field>
+
+        {roles.length > 0 && (
+          <div className="space-y-2">
+            <label className="block text-xs font-medium text-ink">
+              Assigned roles <span className="ml-0.5 text-danger-600">*</span>
+            </label>
+            <div className="max-h-48 space-y-1.5 overflow-y-auto rounded-lg border border-line-input bg-canvas p-2.5">
+              {roles.map((role) => {
+                const checked = selectedRoleIds.includes(role.id);
+                return (
+                  <label
+                    key={role.id}
+                    className="flex cursor-pointer items-center justify-between gap-2 rounded-md px-2 py-1.5 transition-colors hover:bg-canvas-alt"
+                  >
+                    <span className="text-xs font-medium text-ink">{role.name}</span>
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() => toggleRole(role.id)}
+                      className="size-4 rounded border-line-input text-brand-600 focus:ring-brand-500/20"
+                    />
+                  </label>
+                );
+              })}
+            </div>
+            <p className="text-[0.75rem] text-ink-faint">
+              Check all roles that apply to this staff member.
+            </p>
+          </div>
+        )}
       </div>
 
       {/* Footer */}
@@ -249,13 +311,15 @@ export function EditUserModal({
   user,
   departments = [],
   categories = [],
+  roles = [],
   onClose,
   onSaved,
 }: {
   open: boolean;
   user: EditableUserSummary | null;
-  departments: DepartmentRecord[];
-  categories: UserCategoryRecord[];
+  departments?: DepartmentRecord[];
+  categories?: UserCategoryRecord[];
+  roles?: RoleSummaryOption[];
   onClose: () => void;
   onSaved?: () => void;
 }) {
@@ -299,6 +363,7 @@ export function EditUserModal({
           user={user}
           departments={departments}
           categories={categories}
+          roles={roles}
           onClose={onClose}
           onSaved={onSaved}
         />
@@ -311,12 +376,14 @@ export function EditUserButton({
   user,
   departments = [],
   categories = [],
+  roles = [],
   className,
   label = "Edit",
 }: {
   user: EditableUserSummary;
   departments: DepartmentRecord[];
   categories: UserCategoryRecord[];
+  roles?: RoleSummaryOption[];
   className?: string;
   label?: string;
 }) {
@@ -340,6 +407,7 @@ export function EditUserButton({
           user={user}
           departments={departments}
           categories={categories}
+          roles={roles}
           onClose={() => setOpen(false)}
         />
       )}

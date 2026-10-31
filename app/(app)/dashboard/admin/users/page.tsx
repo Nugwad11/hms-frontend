@@ -280,6 +280,7 @@ export default async function AdminUsersPage({
                           user={user}
                           departments={departments}
                           categories={categories}
+                          roles={roles}
                         />
                         {(user.hasPendingInvitation || user.status === "Pending") && (
                           <ResendInvitationButton userId={user.id} />

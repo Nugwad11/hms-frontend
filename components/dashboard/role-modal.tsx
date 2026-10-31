@@ -103,7 +103,7 @@ function RoleForm({
   const isEditing = Boolean(initialRole);
   const isSystem = Boolean(initialRole?.isSystem);
   const isDuplicate = Boolean(duplicateSource);
-  const isReadOnly = explicitReadOnly || isSystem;
+  const isReadOnly = Boolean(explicitReadOnly);
 
   const initialName = duplicateSource
     ? `${duplicateSource.name} (Custom)`
@@ -348,12 +348,11 @@ function RoleForm({
       </div>
 
       {/* System role notice */}
-      {isSystem && (
+      {isSystem && explicitReadOnly && (
         <div className="border-b border-brand-100 bg-brand-50/70 px-6 py-3 text-xs text-brand-900">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <p>
-              <strong className="font-semibold">Notice:</strong> System roles are standardized
-              templates and cannot be modified. To customize this role, create an editable copy.
+              <strong className="font-semibold">Notice:</strong> System role viewed in read-only mode.
             </p>
             {onSwitchToDuplicate && initialRole && (
               <button
@@ -781,7 +780,7 @@ export function EditRoleButton({
   onSaved?: (role: RoleRecord) => void;
 }) {
   const [open, setOpen] = useState(false);
-  const defaultLabel = role.isSystem ? "View" : "Edit";
+  const defaultLabel = "Edit";
 
   return (
     <>

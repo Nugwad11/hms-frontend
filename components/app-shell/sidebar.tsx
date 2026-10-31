@@ -5,7 +5,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { useSyncExternalStore } from "react";
 import { Logo } from "@/components/ui/button";
 import { PanelLeft } from "@/components/ui/icons";
-import { NAV_GROUPS, type NavItem } from "@/lib/nav";
+import { filterNavByPermissions, NAV_GROUPS, type NavItem } from "@/lib/nav";
 
 const STORAGE_KEY = "meridian:sidebar-collapsed";
 /** localStorage does not notify the tab that wrote it, so we raise our own. */
@@ -31,14 +31,17 @@ function readCollapsedOnServer() {
 
 export function Sidebar({
   counts,
+  permissions = [],
   onNavigate,
 }: {
   counts: Record<string, number>;
+  permissions?: string[];
   /** Called after a link is chosen, so the mobile drawer can close itself. */
   onNavigate?: () => void;
 }) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  const navGroups = filterNavByPermissions(NAV_GROUPS, permissions);
   const collapsed = useSyncExternalStore(
     subscribe,
     readCollapsed,
@@ -75,7 +78,7 @@ export function Sidebar({
       </div>
 
       <nav aria-label="Modules" className="flex-1 overflow-y-auto px-3 py-4">
-        {NAV_GROUPS.map((group) => (
+        {navGroups.map((group) => (
           <div key={group.label} className="mb-5 last:mb-0">
             {collapsed ? (
               <div aria-hidden="true" className="mx-2 mb-3 h-px bg-line" />

@@ -69,7 +69,7 @@ export function AppShell({
 
       {/* desktop sidebar */}
       <div className="sticky top-0 hidden h-dvh shrink-0 lg:block">
-        <Sidebar counts={counts} />
+        <Sidebar counts={counts} permissions={session.permissions} />
       </div>
 
       {/* mobile drawer */}
@@ -86,7 +86,7 @@ export function AppShell({
             aria-modal="true"
             aria-label="Navigation"
             className="absolute inset-y-0 left-0 shadow-[0_0_48px_-8px_rgba(12,20,22,0.28)]">
-            <Sidebar counts={counts} onNavigate={() => setNavOpen(false)} />
+            <Sidebar counts={counts} permissions={session.permissions} onNavigate={() => setNavOpen(false)} />
           </div>
           <button
             type="button"
