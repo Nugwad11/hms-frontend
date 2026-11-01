@@ -921,6 +921,16 @@ export function ReferPatientModal({
   const [reason, setReason] = useState("");
   const [clinicalNotes, setClinicalNotes] = useState("");
 
+  // Extended clinical package for outbound referrals
+  const [bloodPressure, setBloodPressure] = useState("");
+  const [pulse, setPulse] = useState<string>("");
+  const [temperature, setTemperature] = useState<string>("");
+  const [respiratoryRate, setRespiratoryRate] = useState<string>("");
+  const [spo2, setSpo2] = useState<string>("");
+  const [diagnosis, setDiagnosis] = useState("");
+  const [treatments, setTreatments] = useState("");
+  const [prescriptions, setPrescriptions] = useState("");
+
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successNotice, setSuccessNotice] = useState<string | null>(null);
@@ -930,10 +940,25 @@ export function ReferPatientModal({
     if (!dialog) return;
     if (open && !dialog.open) {
       dialog.showModal();
+      // Fetch latest patient clinical summary
+      fetch(`/api/patients/${encodeURIComponent(patient.emrId)}/clinical-summary`)
+        .then((r) => r.json())
+        .then((data) => {
+          if (data.latestVitals) {
+            if (data.latestVitals.bloodPressure) setBloodPressure(data.latestVitals.bloodPressure);
+            if (data.latestVitals.pulse) setPulse(String(data.latestVitals.pulse));
+            if (data.latestVitals.temperature) setTemperature(String(data.latestVitals.temperature));
+            if (data.latestVitals.respiratoryRate) setRespiratoryRate(String(data.latestVitals.respiratoryRate));
+            if (data.latestVitals.spo2) setSpo2(String(data.latestVitals.spo2));
+          }
+          if (data.latestDiagnosis) setDiagnosis(data.latestDiagnosis);
+          if (data.activePrescriptions) setPrescriptions(data.activePrescriptions);
+        })
+        .catch(() => {});
     } else if (!open && dialog.open) {
       dialog.close();
     }
-  }, [open]);
+  }, [open, patient.emrId]);
 
   async function handleReferral(e: FormEvent) {
     e.preventDefault();
@@ -953,6 +978,16 @@ export function ReferPatientModal({
         targetFacility: referralType === "External" ? targetFacility.trim() || null : null,
         referralReason: reason.trim(),
         clinicalNotes: clinicalNotes.trim() || null,
+        vitals: {
+          bloodPressure: bloodPressure.trim() || null,
+          pulse: pulse ? Number(pulse) : null,
+          temperature: temperature ? Number(temperature) : null,
+          respiratoryRate: respiratoryRate ? Number(respiratoryRate) : null,
+          spo2: spo2 ? Number(spo2) : null,
+        },
+        diagnosis: diagnosis.trim() || null,
+        treatments: treatments.trim() || null,
+        prescriptions: prescriptions.trim() || null,
       });
 
       setSuccessNotice(`Referral successfully initiated for ${patient.firstName} ${patient.lastName}`);
@@ -1080,6 +1115,93 @@ export function ReferPatientModal({
           )}
         </div>
 
+        {/* Vitals Snapshot */}
+        <div className="rounded-xl border border-line bg-canvas-alt/40 p-3 space-y-2">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-faint">
+              Latest Vitals
+            </span>
+            <span className="text-[10px] text-ink-faint">Auto-loaded or editable</span>
+          </div>
+          <div className="grid grid-cols-3 gap-2 sm:grid-cols-5 text-xs">
+            <Field label="BP" htmlFor="pat-bp">
+              <input
+                id="pat-bp"
+                type="text"
+                placeholder="120/80"
+                value={bloodPressure}
+                onChange={(e) => setBloodPressure(e.target.value)}
+                className={ctrl}
+              />
+            </Field>
+            <Field label="Pulse" htmlFor="pat-pulse">
+              <input
+                id="pat-pulse"
+                type="number"
+                placeholder="72"
+                value={pulse}
+                onChange={(e) => setPulse(e.target.value)}
+                className={ctrl}
+              />
+            </Field>
+            <Field label="Temp (°C)" htmlFor="pat-temp">
+              <input
+                id="pat-temp"
+                type="number"
+                step="0.1"
+                placeholder="36.8"
+                value={temperature}
+                onChange={(e) => setTemperature(e.target.value)}
+                className={ctrl}
+              />
+            </Field>
+            <Field label="Resp (/m)" htmlFor="pat-rr">
+              <input
+                id="pat-rr"
+                type="number"
+                placeholder="18"
+                value={respiratoryRate}
+                onChange={(e) => setRespiratoryRate(e.target.value)}
+                className={ctrl}
+              />
+            </Field>
+            <Field label="SpO2 (%)" htmlFor="pat-spo2">
+              <input
+                id="pat-spo2"
+                type="number"
+                placeholder="98"
+                value={spo2}
+                onChange={(e) => setSpo2(e.target.value)}
+                className={ctrl}
+              />
+            </Field>
+          </div>
+        </div>
+
+        {/* Diagnosis & Prescriptions snapshot */}
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <Field label="Diagnosis / Key Findings" htmlFor="pat-diag">
+            <input
+              id="pat-diag"
+              type="text"
+              placeholder="Primary diagnosis..."
+              value={diagnosis}
+              onChange={(e) => setDiagnosis(e.target.value)}
+              className={ctrl}
+            />
+          </Field>
+          <Field label="Active Prescriptions" htmlFor="pat-rx">
+            <input
+              id="pat-rx"
+              type="text"
+              placeholder="Current medications..."
+              value={prescriptions}
+              onChange={(e) => setPrescriptions(e.target.value)}
+              className={ctrl}
+            />
+          </Field>
+        </div>
+
         <Field label="Reason for Referral" htmlFor="ref-reason" required>
           <textarea
             id="ref-reason"
@@ -1092,10 +1214,21 @@ export function ReferPatientModal({
           />
         </Field>
 
+        <Field label="Treatments Given / Clinical Procedures" htmlFor="ref-tx">
+          <input
+            id="ref-tx"
+            type="text"
+            placeholder="Interventions performed prior to transfer..."
+            value={treatments}
+            onChange={(e) => setTreatments(e.target.value)}
+            className={ctrl}
+          />
+        </Field>
+
         <Field label="Clinical History / Findings Summary" htmlFor="ref-notes">
           <textarea
             id="ref-notes"
-            rows={3}
+            rows={2}
             placeholder="Key exam findings, current medication, and lab investigation highlights..."
             value={clinicalNotes}
             onChange={(e) => setClinicalNotes(e.target.value)}
