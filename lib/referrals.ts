@@ -29,6 +29,67 @@ export async function createReferralCompany(
   });
 }
 
+export interface InboundReferralSubmissionInput {
+  facilityId?: string;
+  companyId?: string;
+  companyName?: string;
+  referrerName: string;
+  phone: string;
+  priority: "Routine" | "Urgent" | "Emergency";
+  specialty?: string;
+  reason: string;
+  clinicalNotes?: string;
+  patient?: {
+    firstName: string;
+    lastName: string;
+    dateOfBirth: string;
+    sex: "Male" | "Female";
+    phone?: string;
+    email?: string;
+    address?: string;
+    bloodGroup?: string;
+    billingProfile: "Private" | "Insurance";
+    insurer?: string;
+    policyNumber?: string;
+  };
+  vitals?: {
+    bloodPressure?: string | null;
+    pulse?: number | null;
+    temperature?: number | null;
+    respiratoryRate?: number | null;
+    spo2?: number | null;
+  };
+  diagnosis?: string;
+  treatments?: string;
+  prescriptions?: string;
+}
+
+/** Submit an inbound referral from within the app (staff accepting referral) */
+export async function createInboundReferral(
+  input: InboundReferralSubmissionInput,
+): Promise<Referral> {
+  return apiFetch<Referral>("/referrals/inbound", {
+    method: "POST",
+    body: input,
+  });
+}
+
+/** Submit public inbound referral (via external partner link) */
+export async function submitPublicReferral(
+  input: InboundReferralSubmissionInput,
+): Promise<Referral> {
+  const res = await fetch("/api/public/referrals", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+  if (!res.ok) {
+    const errorJson = await res.json().catch(() => ({}));
+    throw new Error(errorJson.error || "Failed to submit referral");
+  }
+  return res.json();
+}
+
 export interface ParsedReferralClinicalData {
   vitals?: {
     bloodPressure?: string | null;

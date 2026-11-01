@@ -9,8 +9,11 @@ import { buttonClasses } from "@/components/ui/button";
 import { Panel, PanelHeader } from "@/components/ui/panel";
 import { PageHeader, MetaPair } from "@/components/dashboard/page-header";
 import { OutboundReferralModal } from "@/components/dashboard/outbound-referral-modal";
+import { InboundReferralModal } from "@/components/dashboard/inbound-referral-modal";
 import { AddReferralCompanyModal } from "@/components/dashboard/add-referral-company-modal";
 import { ReferralSlipModal } from "@/components/dashboard/referral-slip-modal";
+import { ReferralDetailModal } from "@/components/dashboard/referral-detail-modal";
+import { SharePartnerLinkModal } from "@/components/dashboard/share-partner-link-modal";
 
 export function ReferralsClient({
   initialReferrals,
@@ -24,15 +27,26 @@ export function ReferralsClient({
   const [companies, setCompanies] = useState<ReferralCompany[]>(initialCompanies);
 
   const [createOutboundOpen, setCreateOutboundOpen] = useState(false);
+  const [inboundModalOpen, setInboundModalOpen] = useState(false);
   const [addCompanyOpen, setAddCompanyOpen] = useState(false);
+  const [shareLinkOpen, setShareLinkOpen] = useState(false);
+
+  // Full screen details modal
+  const [activeDetailReferral, setActiveDetailReferral] = useState<Referral | null>(null);
+  // Referral slip modal (for printing)
   const [selectedReferralForSlip, setSelectedReferralForSlip] = useState<Referral | null>(null);
 
   const [searchFilter, setSearchFilter] = useState("");
 
-  // Separate referrals that have patients (outbound initiated from hospital)
-  // vs inbound referrals from external sources
-  const outboundReferrals = referrals.filter((r) => Boolean(r.patient) || Boolean(r.reason));
-  const inboundReferrals = referrals.filter((r) => !r.patient && !r.reason);
+  // Categorize outbound vs inbound
+  // Outbound: originated by facility clinicians (reason tagged or patient attached)
+  // Inbound: referrals from outside facilities
+  const outboundReferrals = referrals.filter(
+    (r) => (r.reason && !r.reason.startsWith("[Inbound")) || (r.patient && !r.reason?.startsWith("[Inbound")),
+  );
+  const inboundReferrals = referrals.filter(
+    (r) => !r.reason || r.reason.startsWith("[Inbound") || (!r.patient && !r.reason?.includes("External")),
+  );
 
   const filteredOutbound = outboundReferrals.filter((r) => {
     if (!searchFilter.trim()) return true;
@@ -42,6 +56,17 @@ export function ReferralsClient({
     const comp = r.companyName.toLowerCase();
     const reason = r.reason?.toLowerCase() || "";
     return patName.includes(q) || emrId.includes(q) || comp.includes(q) || reason.includes(q);
+  });
+
+  const filteredInbound = inboundReferrals.filter((r) => {
+    if (!searchFilter.trim()) return true;
+    const q = searchFilter.toLowerCase();
+    const patName = r.patient ? `${r.patient.firstName} ${r.patient.lastName}`.toLowerCase() : "";
+    const emrId = r.patient?.emrId.toLowerCase() || "";
+    const comp = r.companyName.toLowerCase();
+    const doc = r.referrerName.toLowerCase();
+    const reason = r.reason?.toLowerCase() || "";
+    return patName.includes(q) || emrId.includes(q) || comp.includes(q) || doc.includes(q) || reason.includes(q);
   });
 
   const filteredCompanies = companies.filter((c) => {
@@ -59,22 +84,36 @@ export function ReferralsClient({
       <PageHeader
         eyebrow="Referral Network"
         title="Patient Referrals & Partner Directory"
-        description="Manage clinical transfers, outbound referrals with vital signs & clinical summaries, and active healthcare partner companies."
+        description="Manage clinical transfers, accept inbound patients with complete vital signs and clinical summaries, and share referral links with healthcare partners."
         meta={
           <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
             <MetaPair label="Outbound Referrals">{outboundReferrals.length}</MetaPair>
-            <MetaPair label="Inbound Leads">{inboundReferrals.length}</MetaPair>
+            <MetaPair label="Inbound Referrals">{inboundReferrals.length}</MetaPair>
             <MetaPair label="Partner Facilities">{companies.length}</MetaPair>
           </div>
         }
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setShareLinkOpen(true)}
+              className={buttonClasses("secondary", "sm")}
+            >
+              🔗 Forward Partner Link
+            </button>
             <button
               type="button"
               onClick={() => setAddCompanyOpen(true)}
               className={buttonClasses("secondary", "sm")}
             >
               Add Partner Facility
+            </button>
+            <button
+              type="button"
+              onClick={() => setInboundModalOpen(true)}
+              className={buttonClasses("secondary", "sm")}
+            >
+              📥 Accept Inbound Referral
             </button>
             <button
               type="button"
@@ -151,7 +190,7 @@ export function ReferralsClient({
           <PanelHeader
             title="Outbound Clinical Referrals"
             count={filteredOutbound.length}
-            description="Patients transferred or referred outward to specialist hospitals and partner facilities with vitals, diagnosis, and prescription details."
+            description="Patients referred outward to external specialists and hospitals. Click any item to inspect comprehensive case details."
           />
           {filteredOutbound.length === 0 ? (
             <div className="p-8 text-center text-ink-faint text-xs">
@@ -167,17 +206,15 @@ export function ReferralsClient({
                 return (
                   <li
                     key={ref.id}
-                    className="flex flex-col gap-3 p-5 transition-colors hover:bg-canvas-alt/30 sm:flex-row sm:items-center sm:justify-between"
+                    onClick={() => setActiveDetailReferral(ref)}
+                    className="flex flex-col gap-3 p-5 transition-colors cursor-pointer hover:bg-brand-50/20 sm:flex-row sm:items-center sm:justify-between"
                   >
                     <div className="min-w-0 flex-1 space-y-1.5">
                       <div className="flex flex-wrap items-center gap-2">
                         {ref.patient ? (
-                          <a
-                            href={`/dashboard/patients/${encodeURIComponent(ref.patient.emrId)}`}
-                            className="font-semibold text-sm text-ink underline-offset-2 hover:text-brand-700 hover:underline"
-                          >
+                          <span className="font-semibold text-sm text-ink group-hover:text-brand-700">
                             {ref.patient.firstName} {ref.patient.lastName}
-                          </a>
+                          </span>
                         ) : (
                           <span className="font-semibold text-sm text-ink">External Transfer</span>
                         )}
@@ -223,13 +260,20 @@ export function ReferralsClient({
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2 sm:self-center">
+                    <div className="flex items-center gap-2 sm:self-center" onClick={(e) => e.stopPropagation()}>
                       <button
                         type="button"
                         onClick={() => setSelectedReferralForSlip(ref)}
                         className={buttonClasses("secondary", "sm")}
                       >
-                        📄 View Slip
+                        📄 Print Slip
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setActiveDetailReferral(ref)}
+                        className={buttonClasses("secondary", "sm")}
+                      >
+                        🔍 Details
                       </button>
                     </div>
                   </li>
@@ -243,35 +287,114 @@ export function ReferralsClient({
       {/* TAB 2: INBOUND REFERRALS */}
       {activeTab === "inbound" && (
         <Panel>
-          <PanelHeader
-            title="Inbound Referrals Ledger"
-            count={inboundReferrals.length}
-            description="External healthcare referrers and corporate partners who sent patients to this hospital."
-          />
-          {inboundReferrals.length === 0 ? (
+          <div className="flex items-center justify-between border-b border-line px-5 py-4">
+            <PanelHeader
+              title="Inbound Referrals Ledger"
+              count={filteredInbound.length}
+              description="Patients and cases received from referring hospitals and practitioners. Click any row to view full details."
+            />
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setShareLinkOpen(true)}
+                className={buttonClasses("secondary", "sm")}
+              >
+                Forward Form Link
+              </button>
+              <button
+                type="button"
+                onClick={() => setInboundModalOpen(true)}
+                className={buttonClasses("primary", "sm")}
+              >
+                + Accept New Inbound Patient
+              </button>
+            </div>
+          </div>
+
+          {filteredInbound.length === 0 ? (
             <div className="p-8 text-center text-ink-faint text-xs">
-              No inbound referrals registered yet.
+              No inbound referrals registered yet. You can accept an inbound patient or share the public link with partner hospitals.
             </div>
           ) : (
             <ul className="divide-y divide-line">
-              {inboundReferrals.map((ref) => (
-                <li
-                  key={ref.id}
-                  className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3.5"
-                >
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-[0.875rem] font-medium text-ink">
-                      {ref.referrerName}
-                    </span>
-                    <span className="block text-[0.75rem] text-ink-faint">
-                      {ref.companyName} · {ref.phone}
-                    </span>
-                  </span>
-                  <span className="text-[0.75rem] text-ink-faint">
-                    Recorded {formatDate(ref.createdAt)}
-                  </span>
-                </li>
-              ))}
+              {filteredInbound.map((ref) => {
+                const { cleanReason, clinicalData } = extractClinicalData(ref.reason);
+                const hasVitals = Boolean(clinicalData?.vitals);
+                const hasRx = Boolean(clinicalData?.prescriptions);
+
+                return (
+                  <li
+                    key={ref.id}
+                    onClick={() => setActiveDetailReferral(ref)}
+                    className="flex flex-col gap-3 p-5 transition-colors cursor-pointer hover:bg-brand-50/20 sm:flex-row sm:items-center sm:justify-between"
+                  >
+                    <div className="min-w-0 flex-1 space-y-1.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        {ref.patient ? (
+                          <span className="font-semibold text-sm text-ink">
+                            {ref.patient.firstName} {ref.patient.lastName}
+                          </span>
+                        ) : (
+                          <span className="font-semibold text-sm text-ink">
+                            Incoming Transfer ({ref.referrerName})
+                          </span>
+                        )}
+
+                        {ref.patient?.emrId && (
+                          <span className="font-mono text-xs text-ink-faint">
+                            ({ref.patient.emrId})
+                          </span>
+                        )}
+
+                        <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-800">
+                          From: {ref.companyName}
+                        </span>
+
+                        {cleanReason.includes("Emergency") && (
+                          <StatusBadge status="Cancelled">Emergency</StatusBadge>
+                        )}
+                        {cleanReason.includes("Urgent") && (
+                          <StatusBadge status="Awaiting approval">Urgent</StatusBadge>
+                        )}
+                      </div>
+
+                      <p className="text-xs text-ink-soft line-clamp-2">
+                        {cleanReason || "Incoming clinical referral"}
+                      </p>
+
+                      <div className="flex flex-wrap items-center gap-3 text-[11px] text-ink-faint pt-1">
+                        <span>Referring Doctor: {ref.referrerName}</span>
+                        <span>·</span>
+                        <span>Phone: {ref.phone}</span>
+                        <span>·</span>
+                        <span>Date: {formatDate(ref.createdAt)}</span>
+                        {hasVitals && (
+                          <>
+                            <span>·</span>
+                            <span className="text-emerald-700 font-medium">✓ Vitals Attached</span>
+                          </>
+                        )}
+                        {hasRx && (
+                          <>
+                            <span>·</span>
+                            <span className="text-brand-700 font-medium">✓ Prescriptions Attached</span>
+                          </>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 sm:self-center" onClick={(e) => e.stopPropagation()}>
+                      <button
+                        type="button"
+                        onClick={() => setActiveDetailReferral(ref)}
+                        className={buttonClasses("secondary", "sm")}
+                      >
+                        🔍 View Case
+                      </button>
+                    </div>
+                  </li>
+                );
+              })}
             </ul>
           )}
         </Panel>
@@ -322,7 +445,15 @@ export function ReferralsClient({
         open={createOutboundOpen}
         onClose={() => setCreateOutboundOpen(false)}
         onSuccess={() => {
-          // Trigger page reload to refresh server data
+          window.location.reload();
+        }}
+      />
+
+      <InboundReferralModal
+        open={inboundModalOpen}
+        onClose={() => setInboundModalOpen(false)}
+        companies={companies}
+        onSuccess={() => {
           window.location.reload();
         }}
       />
@@ -335,11 +466,29 @@ export function ReferralsClient({
         }}
       />
 
+      <SharePartnerLinkModal
+        open={shareLinkOpen}
+        onClose={() => setShareLinkOpen(false)}
+        companies={companies}
+      />
+
+      {/* Slip Modal (Printable) */}
       <ReferralSlipModal
         referral={selectedReferralForSlip}
         open={Boolean(selectedReferralForSlip)}
         onClose={() => setSelectedReferralForSlip(null)}
       />
+
+      {/* Full-Screen Detail Modal on Click */}
+      <ReferralDetailModal
+        referral={activeDetailReferral}
+        open={Boolean(activeDetailReferral)}
+        onClose={() => setActiveDetailReferral(null)}
+        onPrint={() => {
+          setSelectedReferralForSlip(activeDetailReferral);
+        }}
+      />
     </div>
   );
 }
+
