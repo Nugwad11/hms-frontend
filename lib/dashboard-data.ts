@@ -40,6 +40,7 @@ export interface FeeItemWire {
   unitPrice: number;
   active: boolean;
   sortOrder: number;
+  assignedTo?: string[];
   createdAt: string;
   updatedAt: string;
 }
