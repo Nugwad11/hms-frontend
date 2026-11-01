@@ -77,6 +77,16 @@ export interface CreateReferralInput {
   priority: "Routine" | "Urgent" | "Emergency";
   referralReason: string;
   clinicalNotes?: string | null;
+  vitals?: {
+    bloodPressure?: string | null;
+    pulse?: number | null;
+    temperature?: number | null;
+    respiratoryRate?: number | null;
+    spo2?: number | null;
+  } | null;
+  diagnosis?: string | null;
+  treatments?: string | null;
+  prescriptions?: string | null;
 }
 
 export interface ReferralResult {
