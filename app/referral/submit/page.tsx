@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { Suspense, useEffect, useState, type FormEvent } from "react";
 import { useSearchParams } from "next/navigation";
 import { submitPublicReferral, type InboundReferralSubmissionInput } from "@/lib/referrals";
 import { buttonClasses } from "@/components/ui/button";
@@ -8,7 +8,7 @@ import { buttonClasses } from "@/components/ui/button";
 const ctrl =
   "w-full rounded-lg border border-line-input bg-canvas px-3 py-2 text-sm text-ink placeholder:text-ink-faint focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-500/10";
 
-export default function PublicReferralSubmissionPage() {
+function PublicReferralSubmissionContent() {
   const searchParams = useSearchParams();
   const companyIdParam = searchParams.get("companyId") || "";
 
@@ -538,5 +538,22 @@ export default function PublicReferralSubmissionPage() {
         </div>
       </div>
     </main>
+  );
+}
+
+export default function PublicReferralSubmissionPage() {
+  return (
+    <Suspense
+      fallback={
+        <main className="min-h-screen bg-canvas-alt/30 px-4 py-10">
+          <div className="mx-auto max-w-3xl animate-pulse rounded-2xl border border-line bg-canvas p-6 shadow-sm">
+            <div className="h-6 w-64 rounded bg-canvas-alt" />
+            <div className="mt-4 h-4 w-full rounded bg-canvas-alt" />
+          </div>
+        </main>
+      }
+    >
+      <PublicReferralSubmissionContent />
+    </Suspense>
   );
 }
