@@ -5,6 +5,7 @@ import {
   CalendarClock,
   CalendarDays,
   Droplet,
+  FileSpreadsheet,
   FileText,
   Flask,
   LayoutDashboard,
@@ -112,6 +113,7 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     label: "Financial",
     items: [
+      { label: "Accounting", href: "/dashboard/accounting", icon: FileSpreadsheet, permissions: ["billing:read"] },
       { label: "Fees", href: "/dashboard/fees", icon: Receipt, permissions: ["billing:read"] },
       { label: "Payments", href: "/dashboard/payments", icon: Activity, permissions: ["billing:read"] },
     ],
