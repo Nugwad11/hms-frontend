@@ -87,15 +87,20 @@ export function Td({
   children,
   className = "",
   align = "left",
+  colSpan,
 }: {
   children?: ReactNode;
   className?: string;
   align?: "left" | "right" | "center";
+  colSpan?: number;
 }) {
   const a =
     align === "right" ? "text-right" : align === "center" ? "text-center" : "text-left";
   return (
-    <td className={`border-t border-line px-5 py-3 align-middle ${a} ${className}`}>
+    <td
+      colSpan={colSpan}
+      className={`border-t border-line px-5 py-3 align-middle ${a} ${className}`}
+    >
       {children}
     </td>
   );
