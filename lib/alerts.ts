@@ -24,5 +24,7 @@ export interface AppAlert {
  * `error.tsx` (Appendix C step 7) is where it will surface.
  */
 export function getAlerts(): Promise<AppAlert[]> {
-  return serverApiFetch<AppAlert[]>("/alerts");
+  return serverApiFetch<AppAlert[]>("/alerts", {
+    next: { revalidate: 15 },
+  });
 }
