@@ -7,6 +7,7 @@ import type { SessionProfile } from "@/lib/session-types";
 import type { PatientRef } from "./patient-search";
 import { Sidebar } from "./sidebar";
 import { Topbar } from "./topbar";
+import { SessionRefresher } from "./session-refresher";
 
 /**
  * Dashboard chrome: fixed sidebar on desktop, off-canvas drawer on small
@@ -60,6 +61,7 @@ export function AppShell({
 
   return (
     <div className="flex min-h-dvh bg-canvas-alt">
+      <SessionRefresher />
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-ink focus:px-4 focus:py-2.5 focus:text-sm focus:font-medium focus:text-canvas"

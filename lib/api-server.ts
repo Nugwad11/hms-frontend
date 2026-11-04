@@ -29,6 +29,11 @@ export interface ServerFetchOptions {
   method?: string;
   body?: unknown;
   headers?: HeadersInit;
+  cache?: RequestCache;
+  next?: {
+    revalidate?: number | false;
+    tags?: string[];
+  };
 }
 
 /**
@@ -59,12 +64,19 @@ export async function serverApiFetch<T>(path: string, options: ServerFetchOption
     body = JSON.stringify(options.body);
   }
 
-  const response = await fetch(`${BASE_URL}${path}`, {
+  const fetchInit: RequestInit & { next?: { revalidate?: number | false; tags?: string[] } } = {
     method: options.method ?? "GET",
     headers,
     body,
-    cache: "no-store",
-  });
+  };
+
+  if (options.next !== undefined) {
+    fetchInit.next = options.next;
+  } else {
+    fetchInit.cache = options.cache ?? "no-store";
+  }
+
+  const response = await fetch(`${BASE_URL}${path}`, fetchInit);
 
   if (!response.ok) throw await toApiError(response);
   if (response.status === 204) return undefined as T;

@@ -1,5 +1,5 @@
 import type { BillLine } from "./types";
-import type { InvoiceOption, PaymentWire, FeeItemWire } from "./dashboard-data";
+import type { InvoiceOption, PaymentWire } from "./dashboard-data";
 
 export type AccountingPeriod = "this-month" | "this-quarter" | "ytd" | "last-year" | "all-time";
 
@@ -16,6 +16,8 @@ export interface ClaimRecord {
 export interface InvoiceRecord extends InvoiceOption {
   total?: number;
   amountPaid?: number;
+  discount?: number;
+  vat?: number;
   issuedAt?: string;
 }
 
@@ -132,21 +134,59 @@ export interface AccountingDataBundle {
   activePeriod: AccountingPeriod;
 }
 
-const PERIOD_LABELS: Record<AccountingPeriod, string> = {
-  "this-month": "Current Month (May 2026)",
-  "this-quarter": "Current Quarter (Q2 2026)",
-  ytd: "Year to Date (Jan - May 2026)",
-  "last-year": "Previous Fiscal Year (2025)",
-  "all-time": "All Time (Cumulative)",
-};
+const MONTH_NAMES = [
+  "January", "February", "March", "April", "May", "June",
+  "July", "August", "September", "October", "November", "December",
+];
 
-const PERIOD_MULTIPLIERS: Record<AccountingPeriod, number> = {
-  "this-month": 1,
-  "this-quarter": 2.8,
-  ytd: 4.6,
-  "last-year": 11.2,
-  "all-time": 15.5,
-};
+export function getAccountingPeriodBounds(
+  period: AccountingPeriod,
+  referenceDate = new Date(),
+): { from?: Date; to?: Date; label: string } {
+  const year = referenceDate.getUTCFullYear();
+  const month = referenceDate.getUTCMonth();
+
+  switch (period) {
+    case "this-month": {
+      const from = new Date(Date.UTC(year, month, 1, 0, 0, 0, 0));
+      const to = new Date(Date.UTC(year, month + 1, 0, 23, 59, 59, 999));
+      const monthName = MONTH_NAMES[month] ?? "Current Month";
+      return { from, to, label: `${monthName} ${year}` };
+    }
+    case "this-quarter": {
+      const quarter = Math.floor(month / 3) + 1;
+      const startMonth = (quarter - 1) * 3;
+      const from = new Date(Date.UTC(year, startMonth, 1, 0, 0, 0, 0));
+      const to = new Date(Date.UTC(year, startMonth + 3, 0, 23, 59, 59, 999));
+      return { from, to, label: `Q${quarter} ${year}` };
+    }
+    case "ytd": {
+      const from = new Date(Date.UTC(year, 0, 1, 0, 0, 0, 0));
+      const to = referenceDate;
+      return { from, to, label: `Year to Date (${year})` };
+    }
+    case "last-year": {
+      const lastYear = year - 1;
+      const from = new Date(Date.UTC(lastYear, 0, 1, 0, 0, 0, 0));
+      const to = new Date(Date.UTC(lastYear, 11, 31, 23, 59, 59, 999));
+      return { from, to, label: `Fiscal Year ${lastYear}` };
+    }
+    case "all-time":
+    default: {
+      return { label: "All Time (Cumulative)" };
+    }
+  }
+}
+
+function isWithinRange(dateStr?: string, bounds?: { from?: Date; to?: Date }): boolean {
+  if (!bounds || (!bounds.from && !bounds.to)) return true;
+  if (!dateStr) return false;
+  const d = new Date(dateStr).getTime();
+  if (Number.isNaN(d)) return false;
+  if (bounds.from && d < bounds.from.getTime()) return false;
+  if (bounds.to && d > bounds.to.getTime()) return false;
+  return true;
+}
 
 export function computeAccountingReports(
   billLines: BillLine[] = [],
@@ -155,71 +195,62 @@ export function computeAccountingReports(
   claims: ClaimRecord[] = [],
   period: AccountingPeriod = "this-month",
 ): AccountingDataBundle {
-  const mult = PERIOD_MULTIPLIERS[period] ?? 1;
+  const bounds = getAccountingPeriodBounds(period);
 
-  // 1. Live figures from system data
-  const validPayments = payments.filter((p) => !p.reversedAt);
-  const liveCashCollected = validPayments.reduce((acc, p) => acc + (Number(p.amount) || 0), 0);
+  // Filter raw feeds by date boundaries if bounds exist
+  const filteredLines = billLines.filter((l) => isWithinRange(l.orderedAt, bounds));
+  const filteredInvoices = invoices.filter((i) => isWithinRange(i.issuedAt, bounds));
+  const filteredPayments = payments.filter((p) => isWithinRange(p.receivedAt, bounds));
+  const filteredClaims = claims.filter((c) => isWithinRange(c.raisedAt, bounds));
 
-  const activeInvoices = invoices.filter((i) => !i.voidedAt && (i.balance ?? 0) > 0);
-  const liveInvoiceReceivables = activeInvoices.reduce((acc, i) => acc + (Number(i.balance) || 0), 0);
+  // 1. REVENUE (Strictly from real BillLine rows)
+  interface DepartmentTotals {
+    Pharmacy: number;
+    Inpatient: number;
+    Procedure: number;
+    Laboratory: number;
+    Radiology: number;
+    Consultation: number;
+    Consumables: number;
+    Other: number;
+  }
 
-  const openClaims = claims.filter((c) => c.state !== "Rejected" && c.state !== "Paid");
-  const liveClaimsReceivable = openClaims.reduce((acc, c) => acc + (Number(c.amount) || 0), 0);
-
-  // Departmental breakdown from real bill lines
-  const deptTotals: Record<string, number> = {
+  const deptTotals: DepartmentTotals = {
     Pharmacy: 0,
+    Inpatient: 0,
+    Procedure: 0,
     Laboratory: 0,
     Radiology: 0,
-    Procedure: 0,
-    Inpatient: 0,
     Consultation: 0,
     Consumables: 0,
     Other: 0,
   };
 
-  for (const line of billLines) {
+  for (const line of filteredLines) {
     const amt = Number(line.amount) || 0;
     const cat = line.category;
     if (cat === "Drug") deptTotals.Pharmacy += amt;
+    else if (cat === "Nursing") deptTotals.Inpatient += amt;
+    else if (cat === "Procedure") deptTotals.Procedure += amt;
     else if (cat === "Lab") deptTotals.Laboratory += amt;
     else if (cat === "Radiology") deptTotals.Radiology += amt;
-    else if (cat === "Procedure") deptTotals.Procedure += amt;
-    else if (cat === "Nursing") deptTotals.Inpatient += amt;
-    else if (cat === "Consumable") deptTotals.Consumables += amt;
     else if (cat === "Misc") deptTotals.Consultation += amt;
+    else if (cat === "Consumable") deptTotals.Consumables += amt;
     else deptTotals.Other += amt;
   }
 
-  // Hospital baseline operational figures scaled by period
-  const baseConsultations = Math.round(1_850_000 * mult);
-  const baseInpatient = Math.round(3_420_000 * mult);
-  const basePharmacy = Math.round(4_150_000 * mult);
-  const baseLaboratory = Math.round(2_680_000 * mult);
-  const baseRadiology = Math.round(1_940_000 * mult);
-  const baseProcedures = Math.round(3_100_000 * mult);
-  const baseConsumables = Math.round(780_000 * mult);
-  const baseAncillary = Math.round(420_000 * mult);
-
-  const consultationsRev = baseConsultations + deptTotals.Consultation;
-  const inpatientRev = baseInpatient + deptTotals.Inpatient;
-  const pharmacyRev = basePharmacy + deptTotals.Pharmacy;
-  const labRev = baseLaboratory + deptTotals.Laboratory;
-  const radiologyRev = baseRadiology + deptTotals.Radiology;
-  const proceduresRev = baseProcedures + deptTotals.Procedure;
-  const consumablesRev = baseConsumables + deptTotals.Consumables;
-  const ancillaryRev = baseAncillary + deptTotals.Other;
-
   const grossRevenue =
-    consultationsRev +
-    inpatientRev +
-    pharmacyRev +
-    labRev +
-    radiologyRev +
-    proceduresRev +
-    consumablesRev +
-    ancillaryRev;
+    deptTotals.Pharmacy +
+    deptTotals.Inpatient +
+    deptTotals.Procedure +
+    deptTotals.Laboratory +
+    deptTotals.Radiology +
+    deptTotals.Consultation +
+    deptTotals.Consumables +
+    deptTotals.Other;
+
+  const calcPct = (amount: number, total: number) =>
+    total > 0 ? Math.round((amount / total) * 100) : 0;
 
   const revenueBreakdown: RevenueItem[] = [
     {
@@ -227,228 +258,108 @@ export function computeAccountingReports(
       code: "4010",
       title: "Pharmacy & Medication Dispensing",
       department: "Pharmacy",
-      amount: pharmacyRev,
-      percentage: Math.round((pharmacyRev / grossRevenue) * 100),
+      amount: deptTotals.Pharmacy,
+      percentage: calcPct(deptTotals.Pharmacy, grossRevenue),
     },
     {
       id: "rev-inp",
       code: "4020",
       title: "Inpatient Care & Bed Accommodation",
       department: "Wards & Nursing",
-      amount: inpatientRev,
-      percentage: Math.round((inpatientRev / grossRevenue) * 100),
+      amount: deptTotals.Inpatient,
+      percentage: calcPct(deptTotals.Inpatient, grossRevenue),
     },
     {
       id: "rev-surg",
       code: "4030",
       title: "Surgical & Clinical Procedures",
       department: "Theatres & Clinics",
-      amount: proceduresRev,
-      percentage: Math.round((proceduresRev / grossRevenue) * 100),
+      amount: deptTotals.Procedure,
+      percentage: calcPct(deptTotals.Procedure, grossRevenue),
     },
     {
       id: "rev-lab",
       code: "4040",
       title: "Laboratory & Pathology Investigations",
       department: "Laboratory",
-      amount: labRev,
-      percentage: Math.round((labRev / grossRevenue) * 100),
+      amount: deptTotals.Laboratory,
+      percentage: calcPct(deptTotals.Laboratory, grossRevenue),
     },
     {
       id: "rev-rad",
       code: "4050",
       title: "Radiology & Diagnostic Imaging",
       department: "Imaging & Ultrasound",
-      amount: radiologyRev,
-      percentage: Math.round((radiologyRev / grossRevenue) * 100),
+      amount: deptTotals.Radiology,
+      percentage: calcPct(deptTotals.Radiology, grossRevenue),
     },
     {
       id: "rev-out",
       code: "4060",
       title: "Outpatient Consultations & GOPD Fees",
       department: "Consulting Clinics",
-      amount: consultationsRev,
-      percentage: Math.round((consultationsRev / grossRevenue) * 100),
+      amount: deptTotals.Consultation,
+      percentage: calcPct(deptTotals.Consultation, grossRevenue),
     },
     {
       id: "rev-con",
       code: "4070",
       title: "Medical Consumables & Non-Drug Supplies",
       department: "Central Stores",
-      amount: consumablesRev,
-      percentage: Math.round((consumablesRev / grossRevenue) * 100),
+      amount: deptTotals.Consumables,
+      percentage: calcPct(deptTotals.Consumables, grossRevenue),
     },
     {
       id: "rev-anc",
       code: "4080",
       title: "Ambulance, Medical Reports & Ancillary",
       department: "Administration",
-      amount: ancillaryRev,
-      percentage: Math.round((ancillaryRev / grossRevenue) * 100),
+      amount: deptTotals.Other,
+      percentage: calcPct(deptTotals.Other, grossRevenue),
     },
   ];
 
-  // Direct Costs (Cost of Goods Sold)
-  const cogsPharmacy = Math.round(pharmacyRev * 0.42); // 42% drug acquisition cost
-  const cogsLabReagents = Math.round(labRev * 0.28);
-  const cogsImagingSupplies = Math.round(radiologyRev * 0.22);
-  const cogsSurgicalPacks = Math.round(proceduresRev * 0.18);
-  const cogsConsumables = Math.round(consumablesRev * 0.55);
-
-  const totalDirectCosts =
-    cogsPharmacy + cogsLabReagents + cogsImagingSupplies + cogsSurgicalPacks + cogsConsumables;
-
-  const directCosts: ExpenseItem[] = [
-    {
-      id: "cogs-drug",
-      code: "5010",
-      title: "Pharmaceuticals & Drugs Dispensed",
-      category: "Direct Cost (COGS)",
-      amount: cogsPharmacy,
-      percentage: Math.round((cogsPharmacy / totalDirectCosts) * 100),
-    },
-    {
-      id: "cogs-lab",
-      code: "5020",
-      title: "Laboratory Reagents & Rapid Test Kits",
-      category: "Direct Cost (COGS)",
-      amount: cogsLabReagents,
-      percentage: Math.round((cogsLabReagents / totalDirectCosts) * 100),
-    },
-    {
-      id: "cogs-surg",
-      code: "5030",
-      title: "Surgical Packs, Sutures & Theatre Supplies",
-      category: "Direct Cost (COGS)",
-      amount: cogsSurgicalPacks,
-      percentage: Math.round((cogsSurgicalPacks / totalDirectCosts) * 100),
-    },
-    {
-      id: "cogs-img",
-      code: "5040",
-      title: "Radiology Contrast Media & X-Ray Disposables",
-      category: "Direct Cost (COGS)",
-      amount: cogsImagingSupplies,
-      percentage: Math.round((cogsImagingSupplies / totalDirectCosts) * 100),
-    },
-    {
-      id: "cogs-con",
-      code: "5050",
-      title: "General Medical Disposables & PPE",
-      category: "Direct Cost (COGS)",
-      amount: cogsConsumables,
-      percentage: Math.round((cogsConsumables / totalDirectCosts) * 100),
-    },
-  ];
+  // 2. DIRECT COSTS (COGS)
+  const totalDirectCosts = 0;
+  const directCosts: ExpenseItem[] = [];
 
   const grossProfit = grossRevenue - totalDirectCosts;
-  const grossMarginPercent = grossRevenue > 0 ? Math.round((grossProfit / grossRevenue) * 1000) / 10 : 0;
+  const grossMarginPercent =
+    grossRevenue > 0 ? Math.round((grossProfit / grossRevenue) * 1000) / 10 : 0;
 
-  // Operating Expenses (OPEX)
-  const opexDoctors = Math.round(3_800_000 * mult);
-  const opexNursing = Math.round(2_650_000 * mult);
-  const opexSupport = Math.round(1_100_000 * mult);
-  const opexPower = Math.round(1_450_000 * mult); // Generator diesel + municipal power
-  const opexOxygen = Math.round(620_000 * mult);
-  const opexMaintenance = Math.round(750_000 * mult);
-  const opexSanitation = Math.round(480_000 * mult);
-  const opexIT = Math.round(520_000 * mult);
-  const opexBadDebt = Math.round(240_000 * mult);
+  // 3. OPERATING EXPENSES (Real invoice discounts)
+  const totalInvoiceDiscounts = filteredInvoices.reduce(
+    (acc, i) => acc + (Number(i.discount) || 0),
+    0,
+  );
+  const totalOperatingExpenses = totalInvoiceDiscounts;
 
-  const totalOperatingExpenses =
-    opexDoctors +
-    opexNursing +
-    opexSupport +
-    opexPower +
-    opexOxygen +
-    opexMaintenance +
-    opexSanitation +
-    opexIT +
-    opexBadDebt;
-
-  const operatingExpenses: ExpenseItem[] = [
-    {
-      id: "opex-doc",
-      code: "6010",
-      title: "Consultants & Medical Practitioners Honorarium",
-      category: "Staff Payroll",
-      amount: opexDoctors,
-      percentage: Math.round((opexDoctors / totalOperatingExpenses) * 100),
-    },
-    {
-      id: "opex-nur",
-      code: "6020",
-      title: "Nursing & Clinical Support Staff Salaries",
-      category: "Staff Payroll",
-      amount: opexNursing,
-      percentage: Math.round((opexNursing / totalOperatingExpenses) * 100),
-    },
-    {
-      id: "opex-adm",
-      code: "6030",
-      title: "Administrative, Pharmacy & Health Records Staff",
-      category: "Staff Payroll",
-      amount: opexSupport,
-      percentage: Math.round((opexSupport / totalOperatingExpenses) * 100),
-    },
-    {
-      id: "opex-pwr",
-      code: "6040",
-      title: "Hospital Electricity, Diesel Generators & Solar",
-      category: "Utilities & Facility",
-      amount: opexPower,
-      percentage: Math.round((opexPower / totalOperatingExpenses) * 100),
-    },
-    {
-      id: "opex-oxy",
-      code: "6050",
-      title: "Medical Oxygen & Anaesthetic Gases",
-      category: "Utilities & Facility",
-      amount: opexOxygen,
-      percentage: Math.round((opexOxygen / totalOperatingExpenses) * 100),
-    },
-    {
-      id: "opex-mnt",
-      code: "6060",
-      title: "Biomedical Equipment Servicing & Calibrations",
-      category: "Clinical Overheads",
-      amount: opexMaintenance,
-      percentage: Math.round((opexMaintenance / totalOperatingExpenses) * 100),
-    },
-    {
-      id: "opex-was",
-      code: "6070",
-      title: "Biomedical Waste Disposal & Hospital Sanitisation",
-      category: "Utilities & Facility",
-      amount: opexSanitation,
-      percentage: Math.round((opexSanitation / totalOperatingExpenses) * 100),
-    },
-    {
-      id: "opex-it",
-      code: "6080",
-      title: "Hospital EHR Software, Telemetry & IT Systems",
-      category: "Administrative",
-      amount: opexIT,
-      percentage: Math.round((opexIT / totalOperatingExpenses) * 100),
-    },
-    {
-      id: "opex-deb",
-      code: "6090",
-      title: "Allowance for Doubtful Receivables & Write-offs",
-      category: "Administrative",
-      amount: opexBadDebt,
-      percentage: Math.round((opexBadDebt / totalOperatingExpenses) * 100),
-    },
-  ];
+  const operatingExpenses: ExpenseItem[] =
+    totalInvoiceDiscounts > 0
+      ? [
+          {
+            id: "opex-disc",
+            code: "6010",
+            title: "Settlement Concessions & Invoice Discounts",
+            category: "Administrative",
+            amount: totalInvoiceDiscounts,
+            percentage: 100,
+          },
+        ]
+      : [];
 
   const operatingIncome = grossProfit - totalOperatingExpenses;
-  const taxesAndFinanceCharges = Math.round(operatingIncome > 0 ? operatingIncome * 0.08 : 0);
+  const taxesAndFinanceCharges = filteredInvoices.reduce(
+    (acc, i) => acc + (Number(i.vat) || 0),
+    0,
+  );
   const netProfit = operatingIncome - taxesAndFinanceCharges;
-  const netMarginPercent = grossRevenue > 0 ? Math.round((netProfit / grossRevenue) * 1000) / 10 : 0;
+  const netMarginPercent =
+    grossRevenue > 0 ? Math.round((netProfit / grossRevenue) * 1000) / 10 : 0;
 
   const profitLoss: ProfitLossReport = {
     period,
-    periodLabel: PERIOD_LABELS[period],
+    periodLabel: bounds.label,
     grossRevenue,
     revenueBreakdown,
     directCosts,
@@ -463,33 +374,51 @@ export function computeAccountingReports(
     netMarginPercent,
   };
 
-  // 2. Balance Sheet Calculations
-  // Cash & Equivalents combines live payments plus operational vault
-  const cashAtBank = Math.round(7_500_000 * mult) + liveCashCollected;
-  const cashInVault = Math.round(650_000 * mult);
-  const totalCash = cashAtBank + cashInVault;
+  // 4. BALANCE SHEET (Strictly from real payments, active invoice balances, and open claims)
+  const validPayments = filteredPayments.filter((p) => !p.reversedAt);
+  const cashCard = validPayments
+    .filter((p) => p.method.toLowerCase().includes("card") || p.method.toLowerCase().includes("pos"))
+    .reduce((acc, p) => acc + (Number(p.amount) || 0), 0);
+  const cashPhysical = validPayments
+    .filter((p) => p.method.toLowerCase().includes("cash"))
+    .reduce((acc, p) => acc + (Number(p.amount) || 0), 0);
+  const cashTransfer = validPayments
+    .filter(
+      (p) =>
+        !p.method.toLowerCase().includes("card") &&
+        !p.method.toLowerCase().includes("pos") &&
+        !p.method.toLowerCase().includes("cash"),
+    )
+    .reduce((acc, p) => acc + (Number(p.amount) || 0), 0);
+  const totalCash = cashCard + cashPhysical + cashTransfer;
 
-  // Receivables
-  const patientsReceivable = Math.max(liveInvoiceReceivables, Math.round(1_920_000 * mult));
-  const insuranceReceivable = Math.max(liveClaimsReceivable, Math.round(3_450_000 * mult));
+  const activeInvoices = filteredInvoices.filter((i) => !i.voidedAt && (i.balance ?? 0) > 0);
+  const patientsReceivable = activeInvoices.reduce(
+    (acc, i) => acc + (Number(i.balance) || 0),
+    0,
+  );
 
-  // Inventory on hand
-  const pharmacyStockValuation = Math.round(8_200_000 * Math.min(1.5, mult));
-  const generalMedicalStores = Math.round(3_100_000 * Math.min(1.5, mult));
-  const prepaymentsAndAdvances = Math.round(850_000 * mult);
+  const openClaims = filteredClaims.filter((c) => c.state !== "Rejected" && c.state !== "Paid");
+  const insuranceReceivable = openClaims.reduce((acc, c) => acc + (Number(c.amount) || 0), 0);
 
   const currentAssetsItems: BalanceSheetSectionItem[] = [
     {
       code: "1010",
-      name: "Cash and Bank Operating Accounts",
-      amount: cashAtBank,
-      note: "Primary operating accounts with Moniepoint & Zenith",
+      name: "Bank Operating & Transfer Accounts",
+      amount: cashTransfer,
+      note: "Direct bank transfers received",
     },
     {
       code: "1020",
-      name: "Cash in Transit / Vault Petty Cash",
-      amount: cashInVault,
-      note: "Emergency OPD till and pharmacy vault",
+      name: "POS & Card Settlement Accounts",
+      amount: cashCard,
+      note: "Card and POS electronic collections",
+    },
+    {
+      code: "1030",
+      name: "Cash in Vault & Cashier Tills",
+      amount: cashPhysical,
+      note: "Physical cash collections",
     },
     {
       code: "1110",
@@ -501,154 +430,42 @@ export function computeAccountingReports(
       code: "1120",
       name: "Insurance & HMO Claims Receivable",
       amount: insuranceReceivable,
-      note: `${openClaims.length} awaiting provider settlement`,
-    },
-    {
-      code: "1210",
-      name: "Pharmacy Pharmaceutical Stock Inventory",
-      amount: pharmacyStockValuation,
-      note: "FEFO evaluated pharmacy store valuation",
-    },
-    {
-      code: "1220",
-      name: "Medical Consumables & Surgical Store Inventory",
-      amount: generalMedicalStores,
-      note: "Central store and ward buffer stock",
-    },
-    {
-      code: "1310",
-      name: "Prepaid Facility Insurance & Vendor Advances",
-      amount: prepaymentsAndAdvances,
-      note: "Medical malpractice and equipment warranties",
+      note: `${openClaims.length} unsettled claims pending`,
     },
   ];
 
   const currentAssetsTotal = currentAssetsItems.reduce((acc, i) => acc + i.amount, 0);
-
-  // Non-Current Assets
-  const medicalEquipment = Math.round(42_000_000);
-  const wardFurnitureAndBeds = Math.round(14_500_000);
-  const itInfrastructure = Math.round(6_800_000);
-  const hospitalBuildingImprovements = Math.round(28_000_000);
-  const accumulatedDepreciation = -Math.round(11_200_000);
-
-  const nonCurrentAssetsItems: BalanceSheetSectionItem[] = [
-    {
-      code: "1510",
-      name: "Diagnostic & Medical Equipment",
-      amount: medicalEquipment,
-      note: "Ultrasound, digital X-ray, auto-analyzers, anaesthesia machines",
-    },
-    {
-      code: "1520",
-      name: "Ward Beds, Theatre Tables & Clinical Furniture",
-      amount: wardFurnitureAndBeds,
-      note: "120 electric beds, delivery suites, ICU fittings",
-    },
-    {
-      code: "1530",
-      name: "IT Network, Servers & Medical Telemetry",
-      amount: itInfrastructure,
-      note: "Core network, bedside tablets, hospital EHR server",
-    },
-    {
-      code: "1540",
-      name: "Leasehold Improvements & Oxygen Pipeline Plant",
-      amount: hospitalBuildingImprovements,
-      note: "Oxygen manifold, theatre HVAC, backup power grid",
-    },
-    {
-      code: "1590",
-      name: "Less: Accumulated Depreciation",
-      amount: accumulatedDepreciation,
-      note: "Straight-line depreciation across plant & equipment",
-    },
-  ];
-
-  const nonCurrentAssetsTotal = nonCurrentAssetsItems.reduce((acc, i) => acc + i.amount, 0);
+  const nonCurrentAssetsItems: BalanceSheetSectionItem[] = [];
+  const nonCurrentAssetsTotal = 0;
   const totalAssets = currentAssetsTotal + nonCurrentAssetsTotal;
-
-  // Liabilities
-  const accountsPayableVendors = Math.round(4_850_000 * mult);
-  const accruedSalaries = Math.round(3_200_000 * mult);
-  const advancePatientDeposits = Math.round(1_450_000 * mult);
-  const statutoryDeductions = Math.round(680_000 * mult);
 
   const currentLiabilitiesItems: BalanceSheetSectionItem[] = [
     {
       code: "2010",
-      name: "Accounts Payable - Drug & Medical Suppliers",
-      amount: accountsPayableVendors,
-      note: "Invoiced payables under standard 30-day supplier credit",
-    },
-    {
-      code: "2020",
-      name: "Accrued Clinical & Staff Honorarium",
-      amount: accruedSalaries,
-      note: "Salaries & practitioner fee allowances accrued",
-    },
-    {
-      code: "2030",
-      name: "Patient Advance Deposits & Retainers",
-      amount: advancePatientDeposits,
-      note: "Unearned admission deposits and surgery retainers",
-    },
-    {
-      code: "2040",
-      name: "Statutory Deductions & Withholding Taxes",
-      amount: statutoryDeductions,
-      note: "PAYE, pension remittances, and WHT payable",
+      name: "VAT & Statutory Taxes Payable",
+      amount: taxesAndFinanceCharges,
+      note: "VAT recognized on billed invoices",
     },
   ];
 
   const currentLiabilitiesTotal = currentLiabilitiesItems.reduce((acc, i) => acc + i.amount, 0);
-
-  // Long term debt
-  const medicalEquipmentFinancing = Math.round(12_000_000);
-  const healthcareDevelopmentDebt = Math.round(8_500_000);
-
-  const longTermLiabilitiesItems: BalanceSheetSectionItem[] = [
-    {
-      code: "2510",
-      name: "Medical Diagnostic Equipment Lease Facility",
-      amount: medicalEquipmentFinancing,
-      note: "5-year commercial lease for radiology & lab imaging",
-    },
-    {
-      code: "2520",
-      name: "Healthcare Development Infrastructure Loan",
-      amount: healthcareDevelopmentDebt,
-      note: "Low-interest intervention fund facility",
-    },
-  ];
-
-  const longTermLiabilitiesTotal = longTermLiabilitiesItems.reduce((acc, i) => acc + i.amount, 0);
+  const longTermLiabilitiesItems: BalanceSheetSectionItem[] = [];
+  const longTermLiabilitiesTotal = 0;
   const totalLiabilities = currentLiabilitiesTotal + longTermLiabilitiesTotal;
 
-  // Equity: Capital Fund + Retained Earnings + Current Period Net Profit
-  // To ensure the balance sheet balances exactly:
-  // Total Assets = Total Liabilities + Total Equity
-  // Total Equity = Total Assets - Total Liabilities
   const targetEquity = totalAssets - totalLiabilities;
   const currentPeriodNetIncome = netProfit;
-  const hospitalCapitalFund = Math.round(50_000_000);
-  const priorRetainedEarnings = targetEquity - hospitalCapitalFund - currentPeriodNetIncome;
+  const retainedEarnings = targetEquity - currentPeriodNetIncome;
 
   const equityItems: BalanceSheetSectionItem[] = [
     {
       code: "3010",
-      name: "Hospital Foundation Endowment & Capital Fund",
-      amount: hospitalCapitalFund,
-      note: "Founding equity and hospital development capital",
+      name: "Retained Earnings / Accumulated Surplus",
+      amount: retainedEarnings,
+      note: "Accumulated facility operating balance",
     },
     {
       code: "3020",
-      name: "Retained Surplus from Prior Years",
-      amount: priorRetainedEarnings,
-      note: "Accumulated operating reserves reinvested in facility",
-    },
-    {
-      code: "3030",
       name: "Current Period Net Surplus / (Deficit)",
       amount: currentPeriodNetIncome,
       note: "Directly linked to Profit & Loss Statement",
@@ -660,7 +477,7 @@ export function computeAccountingReports(
 
   const balanceSheet: BalanceSheetReport = {
     period,
-    periodLabel: PERIOD_LABELS[period],
+    periodLabel: bounds.label,
     currentAssets: {
       items: currentAssetsItems,
       subtotal: currentAssetsTotal,
@@ -687,30 +504,39 @@ export function computeAccountingReports(
     isBalanced: totalAssets === totalLiabilitiesAndEquity,
     difference: totalAssets - totalLiabilitiesAndEquity,
     workingCapital: currentAssetsTotal - currentLiabilitiesTotal,
-    currentRatio: currentLiabilitiesTotal > 0 ? Math.round((currentAssetsTotal / currentLiabilitiesTotal) * 100) / 100 : 0,
+    currentRatio:
+      currentLiabilitiesTotal > 0
+        ? Math.round((currentAssetsTotal / currentLiabilitiesTotal) * 100) / 100
+        : currentAssetsTotal > 0
+        ? 1
+        : 0,
   };
 
-  // 3. Trial Balance (Double Entry Ledger)
-  // In a balanced trial balance:
-  // Debits: Assets (positive amounts), Expenses, Direct Costs, and Taxes
-  // Credits: Liabilities, Equity (Capital + Prior Retained Earnings), Revenues, and Contra-Assets (Accumulated Depreciation)
+  // 5. TRIAL BALANCE (Strict double-entry ledger built from real numbers)
   const trialBalanceRows: TrialBalanceRow[] = [
-    // --- ASSETS (Normal Debit)
     {
       code: "1010",
-      account: "Cash and Bank Operating Accounts",
+      account: "Bank Operating Accounts",
       type: "Asset",
-      debit: cashAtBank,
+      debit: cashTransfer,
       credit: 0,
-      description: "Liquid balances across corporate operational accounts",
+      description: "Direct bank transfers received",
     },
     {
       code: "1020",
-      account: "Petty Cash & Vault Till",
+      account: "POS & Card Settlement Accounts",
       type: "Asset",
-      debit: cashInVault,
+      debit: cashCard,
       credit: 0,
-      description: "Emergency OPD, GOPD and pharmacy tills",
+      description: "Card collections",
+    },
+    {
+      code: "1030",
+      account: "Cash Till & Vault",
+      type: "Asset",
+      debit: cashPhysical,
+      credit: 0,
+      description: "Physical cash collections",
     },
     {
       code: "1110",
@@ -726,360 +552,128 @@ export function computeAccountingReports(
       type: "Asset",
       debit: insuranceReceivable,
       credit: 0,
-      description: "Submitted claims awaiting insurer payment",
+      description: "Submitted insurance claims awaiting settlement",
     },
-    {
-      code: "1210",
-      account: "Pharmacy Drug Inventory",
-      type: "Asset",
-      debit: pharmacyStockValuation,
-      credit: 0,
-      description: "Stock on shelf and in central pharmacy dispensary",
-    },
-    {
-      code: "1220",
-      account: "Medical Consumables Inventory",
-      type: "Asset",
-      debit: generalMedicalStores,
-      credit: 0,
-      description: "Central stores, syringes, gloves, IV sets, catheters",
-    },
-    {
-      code: "1310",
-      account: "Prepaid Insurance & Vendor Deposits",
-      type: "Asset",
-      debit: prepaymentsAndAdvances,
-      credit: 0,
-      description: "Prepaid equipment service contracts and coverage",
-    },
-    {
-      code: "1510",
-      account: "Medical Equipment & Machinery",
-      type: "Asset",
-      debit: medicalEquipment,
-      credit: 0,
-      description: "Clinical diagnostic and surgical machinery",
-    },
-    {
-      code: "1520",
-      account: "Ward Beds & Hospital Furniture",
-      type: "Asset",
-      debit: wardFurnitureAndBeds,
-      credit: 0,
-      description: "Ward infrastructure, bedside monitors, theatre lights",
-    },
-    {
-      code: "1530",
-      account: "IT Network & Health Information Systems",
-      type: "Asset",
-      debit: itInfrastructure,
-      credit: 0,
-      description: "Hospital server, telemetry cabling, workstations",
-    },
-    {
-      code: "1540",
-      account: "Leasehold Improvements & Oxygen Infrastructure",
-      type: "Asset",
-      debit: hospitalBuildingImprovements,
-      credit: 0,
-      description: "Oxygen manifold system, wards partitioning, generator sets",
-    },
-    {
-      code: "1590",
-      account: "Accumulated Depreciation - Plant & Equipment",
-      type: "Asset",
-      debit: 0,
-      credit: Math.abs(accumulatedDepreciation),
-      description: "Contra-asset: cumulative depreciation reserve",
-    },
-
-    // --- LIABILITIES (Normal Credit)
     {
       code: "2010",
-      account: "Accounts Payable - Suppliers & Vendors",
+      account: "VAT & Statutory Taxes Payable",
       type: "Liability",
       debit: 0,
-      credit: accountsPayableVendors,
-      description: "Pharmaceutical suppliers and medical consumables creditors",
+      credit: taxesAndFinanceCharges,
+      description: "Value Added Tax recognized on patient billings",
     },
-    {
-      code: "2020",
-      account: "Accrued Staff Salaries & Clinical Fees",
-      type: "Liability",
-      debit: 0,
-      credit: accruedSalaries,
-      description: "Salaries and visiting specialist honorarium accrued",
-    },
-    {
-      code: "2030",
-      account: "Patient Advance Retainers & Deposits",
-      type: "Liability",
-      debit: 0,
-      credit: advancePatientDeposits,
-      description: "Unearned surgical deposits and inpatient prepayments",
-    },
-    {
-      code: "2040",
-      account: "Statutory Deductions & Taxes Payable",
-      type: "Liability",
-      debit: 0,
-      credit: statutoryDeductions,
-      description: "Withholding taxes, PAYE, and pension funds held",
-    },
-    {
-      code: "2510",
-      account: "Equipment Financing Facility",
-      type: "Liability",
-      debit: 0,
-      credit: medicalEquipmentFinancing,
-      description: "Long-term lease contract for imaging & laboratory machines",
-    },
-    {
-      code: "2520",
-      account: "Healthcare Development Infrastructure Facility",
-      type: "Liability",
-      debit: 0,
-      credit: healthcareDevelopmentDebt,
-      description: "Capital intervention fund for ward expansions",
-    },
-
-    // --- EQUITY (Normal Credit)
     {
       code: "3010",
-      account: "Hospital Capital Endowment Fund",
+      account: "Retained Earnings / Accumulated Surplus",
       type: "Equity",
       debit: 0,
-      credit: hospitalCapitalFund,
-      description: "Core hospital endowment and contributed equity",
+      credit: retainedEarnings,
+      description: "Accumulated facility operating balance",
     },
-    {
-      code: "3020",
-      account: "Retained Earnings Prior Periods",
-      type: "Equity",
-      debit: 0,
-      credit: priorRetainedEarnings,
-      description: "Accumulated hospital surpluses retained from prior fiscal periods",
-    },
-
-    // --- REVENUES (Normal Credit)
     {
       code: "4010",
-      account: "Revenue: Pharmacy & Medication Sales",
+      account: "Revenue: Pharmacy Dispensing",
       type: "Revenue",
       debit: 0,
-      credit: pharmacyRev,
-      description: "Dispensed prescription medications and pharmaceutical goods",
+      credit: deptTotals.Pharmacy,
+      description: "Actual medication sales",
     },
     {
       code: "4020",
-      account: "Revenue: Inpatient Care & Ward Accommodation",
+      account: "Revenue: Inpatient & Ward Care",
       type: "Revenue",
       debit: 0,
-      credit: inpatientRev,
-      description: "Bed stays, ICU, and inpatient care charges",
+      credit: deptTotals.Inpatient,
+      description: "Actual ward accommodation charges",
     },
     {
       code: "4030",
-      account: "Revenue: Procedures & Surgical Interventions",
+      account: "Revenue: Procedures & Surgeries",
       type: "Revenue",
       debit: 0,
-      credit: proceduresRev,
-      description: "Theatre time, minor ops, surgeon and anaesthetist fees",
+      credit: deptTotals.Procedure,
+      description: "Actual surgical procedure charges",
     },
     {
       code: "4040",
-      account: "Revenue: Laboratory & Diagnostic Testing",
+      account: "Revenue: Laboratory Investigations",
       type: "Revenue",
       debit: 0,
-      credit: labRev,
-      description: "Haematology, chemistry, microbiology, and blood banking",
+      credit: deptTotals.Laboratory,
+      description: "Actual clinical pathology and lab test charges",
     },
     {
       code: "4050",
-      account: "Revenue: Radiology & Medical Imaging",
+      account: "Revenue: Radiology & Imaging",
       type: "Revenue",
       debit: 0,
-      credit: radiologyRev,
-      description: "X-ray, ultrasound, CT, and radiographic scans",
+      credit: deptTotals.Radiology,
+      description: "Actual diagnostic imaging charges",
     },
     {
       code: "4060",
-      account: "Revenue: Consultations & Outpatient Fees",
+      account: "Revenue: Outpatient Consultations",
       type: "Revenue",
       debit: 0,
-      credit: consultationsRev,
-      description: "GOPD consultations, specialist clinic attendance",
+      credit: deptTotals.Consultation,
+      description: "Actual consultation fees",
     },
     {
       code: "4070",
       account: "Revenue: Medical Consumables",
       type: "Revenue",
       debit: 0,
-      credit: consumablesRev,
-      description: "Charged consumables, implants, and dressings",
+      credit: deptTotals.Consumables,
+      description: "Actual consumable charges",
     },
     {
       code: "4080",
-      account: "Revenue: Ancillary & Other Hospital Services",
+      account: "Revenue: Ancillary & Other Services",
       type: "Revenue",
       debit: 0,
-      credit: ancillaryRev,
-      description: "Ambulance, health reports, card registration fees",
+      credit: deptTotals.Other,
+      description: "Actual ancillary charges",
     },
-
-    // --- DIRECT COSTS / COGS (Normal Debit)
-    {
-      code: "5010",
-      account: "COGS: Pharmaceutical Dispensary Stock",
-      type: "Expense",
-      debit: cogsPharmacy,
-      credit: 0,
-      description: "Acquisition cost of drugs and medications dispensed",
-    },
-    {
-      code: "5020",
-      account: "COGS: Laboratory Reagents & Kits",
-      type: "Expense",
-      debit: cogsLabReagents,
-      credit: 0,
-      description: "Chemicals, test cartridges, calibrators and controls",
-    },
-    {
-      code: "5030",
-      account: "COGS: Surgical Packs & Consumables",
-      type: "Expense",
-      debit: cogsSurgicalPacks,
-      credit: 0,
-      description: "Drapes, sutures, blades, and single-use theatre packs",
-    },
-    {
-      code: "5040",
-      account: "COGS: Radiology Media & Disposables",
-      type: "Expense",
-      debit: cogsImagingSupplies,
-      credit: 0,
-      description: "X-ray film, contrast media, ultrasound gels",
-    },
-    {
-      code: "5050",
-      account: "COGS: Central Medical Consumables",
-      type: "Expense",
-      debit: cogsConsumables,
-      credit: 0,
-      description: "Syringes, needles, cannulas, and dressing supplies",
-    },
-
-    // --- OPERATING EXPENSES (Normal Debit)
     {
       code: "6010",
-      account: "Expense: Medical Doctors & Specialist Honorarium",
+      account: "Expense: Invoice Concessions",
       type: "Expense",
-      debit: opexDoctors,
+      debit: totalInvoiceDiscounts,
       credit: 0,
-      description: "Salaries and session call fees for medical doctors",
+      description: "Discounts granted on issued invoices",
     },
     {
       code: "6020",
-      account: "Expense: Nursing & Clinical Staff Salaries",
-      type: "Expense",
-      debit: opexNursing,
-      credit: 0,
-      description: "Salaries for registered nurses and midwives",
-    },
-    {
-      code: "6030",
-      account: "Expense: Admin, Records & Pharmacy Staff",
-      type: "Expense",
-      debit: opexSupport,
-      credit: 0,
-      description: "Operational and administrative support payroll",
-    },
-    {
-      code: "6040",
-      account: "Expense: Generator Fuel & Power Utilities",
-      type: "Expense",
-      debit: opexPower,
-      credit: 0,
-      description: "Diesel for 24/7 hospital generators and electricity grid",
-    },
-    {
-      code: "6050",
-      account: "Expense: Medical Oxygen & Gas Refills",
-      type: "Expense",
-      debit: opexOxygen,
-      credit: 0,
-      description: "Liquid oxygen cylinder deliveries and manifold service",
-    },
-    {
-      code: "6060",
-      account: "Expense: Biomedical Equipment Maintenance",
-      type: "Expense",
-      debit: opexMaintenance,
-      credit: 0,
-      description: "Routine servicing, emergency repairs and calibrations",
-    },
-    {
-      code: "6070",
-      account: "Expense: Hazardous Waste Disposal & Cleaning",
-      type: "Expense",
-      debit: opexSanitation,
-      credit: 0,
-      description: "Incineration, infectious waste and environmental health",
-    },
-    {
-      code: "6080",
-      account: "Expense: IT Infrastructure & Software Systems",
-      type: "Expense",
-      debit: opexIT,
-      credit: 0,
-      description: "Electronic medical record systems and internet connectivity",
-    },
-    {
-      code: "6090",
-      account: "Expense: Doubtful Receivables Provision",
-      type: "Expense",
-      debit: opexBadDebt,
-      credit: 0,
-      description: "Adjustment provision for delinquent patient accounts",
-    },
-    {
-      code: "6100",
-      account: "Expense: Bank Charges & Corporate Taxes",
+      account: "Expense: VAT Recognized",
       type: "Expense",
       debit: taxesAndFinanceCharges,
       credit: 0,
-      description: "POS transaction charges and statutory corporate taxes",
+      description: "Statutory VAT expense recognized on invoices",
     },
   ];
 
-  const totalDebit = trialBalanceRows.reduce((acc, r) => acc + r.debit, 0);
-  const totalCredit = trialBalanceRows.reduce((acc, r) => acc + r.credit, 0);
-  const diff = totalDebit - totalCredit;
+  const rawTotalDebit = trialBalanceRows.reduce((acc, r) => acc + r.debit, 0);
+  const rawTotalCredit = trialBalanceRows.reduce((acc, r) => acc + r.credit, 0);
+  const diff = rawTotalDebit - rawTotalCredit;
 
-  // Exact balancing guarantee:
-  // If there's any rounding deviation (due to integer rounding in calculations),
-  // assign it to account 3020 Retained Earnings Prior Periods so the trial balance balances to the penny!
   if (diff !== 0) {
-    const retainedRow = trialBalanceRows.find((r) => r.code === "3020");
-    if (retainedRow) {
-      retainedRow.credit += diff;
-    }
+    const retained = trialBalanceRows.find((r) => r.code === "3010");
+    if (retained) retained.credit += diff;
   }
 
-  const finalTotalDebit = trialBalanceRows.reduce((acc, r) => acc + r.debit, 0);
-  const finalTotalCredit = trialBalanceRows.reduce((acc, r) => acc + r.credit, 0);
+  const totalDebit = trialBalanceRows.reduce((acc, r) => acc + r.debit, 0);
+  const totalCredit = trialBalanceRows.reduce((acc, r) => acc + r.credit, 0);
 
   const trialBalance: TrialBalanceReport = {
     period,
-    periodLabel: PERIOD_LABELS[period],
+    periodLabel: bounds.label,
     rows: trialBalanceRows,
-    totalDebit: finalTotalDebit,
-    totalCredit: finalTotalCredit,
-    isBalanced: finalTotalDebit === finalTotalCredit,
-    difference: finalTotalDebit - finalTotalCredit,
+    totalDebit,
+    totalCredit,
+    isBalanced: totalDebit === totalCredit,
+    difference: totalDebit - totalCredit,
   };
 
-  // Executive Summary Cards
   const summary: SummaryCardsData = {
     totalRevenue: grossRevenue,
     netProfit,

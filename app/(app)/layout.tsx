@@ -67,8 +67,27 @@ export default async function DashboardLayout({ children }: { children: ReactNod
   const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 
   let session: SessionProfile | null = null;
+  let counts: Record<string, number> = {};
+  let alerts: AppAlert[] = [];
+
   try {
-    session = await getSession();
+    // Parallelize all layout server fetches to avoid sequential waterfalls
+    const [sessionRes, countsRes, alertsRes] = await Promise.all([
+      getSession(),
+      getNavCounts().catch((err) => {
+        if (isDynamicServerUsage(err)) throw err;
+        console.error("Shell counts load failed:", err);
+        return {} as Record<string, number>;
+      }),
+      getAlerts().catch((err) => {
+        if (isDynamicServerUsage(err)) throw err;
+        console.error("Shell alerts load failed:", err);
+        return [] as AppAlert[];
+      }),
+    ]);
+    session = sessionRes;
+    counts = countsRes;
+    alerts = alertsRes;
   } catch (error) {
     if (isDynamicServerUsage(error)) throw error;
     console.error("Shell session load failed:", error);
@@ -78,16 +97,6 @@ export default async function DashboardLayout({ children }: { children: ReactNod
   // `getSession` resolves `null` for 401/403 ("not signed in").
   if (!session) redirect("/login");
   if (session.user.mustChangePassword) redirect("/change-password");
-
-  let counts: Record<string, number> = {};
-  let alerts: AppAlert[] = [];
-  try {
-    [counts, alerts] = await Promise.all([getNavCounts(), getAlerts()]);
-  } catch (error) {
-    if (isDynamicServerUsage(error)) throw error;
-    console.error("Shell counts/alerts load failed:", error);
-    return <ShellFallback />;
-  }
 
   // Only the fields the lookup needs cross into the client bundle. Still the
   // placeholder dataset until `GET /patients/search` exists (see the header).

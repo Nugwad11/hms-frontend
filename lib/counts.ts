@@ -19,10 +19,14 @@ export type NavCounts = Record<string, number>;
 
 /** `GET /api/v1/dashboard/nav-counts` — the eight sidebar badges. */
 export function getNavCounts(): Promise<NavCounts> {
-  return serverApiFetch<NavCounts>("/dashboard/nav-counts");
+  return serverApiFetch<NavCounts>("/dashboard/nav-counts", {
+    next: { revalidate: 15 },
+  });
 }
 
 /** `GET /api/v1/dashboard/summary` — the 23-key KPI object. */
 export function getDashboardSummary(): Promise<DashboardSummary> {
-  return serverApiFetch<DashboardSummary>("/dashboard/summary");
+  return serverApiFetch<DashboardSummary>("/dashboard/summary", {
+    next: { revalidate: 15 },
+  });
 }
