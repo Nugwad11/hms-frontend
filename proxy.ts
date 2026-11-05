@@ -154,8 +154,6 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   return response;
 }
 
-export const middleware = proxy;
-
 export const config = {
   matcher: ["/dashboard/:path*"],
 };
