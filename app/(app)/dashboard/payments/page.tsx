@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { DataError } from "@/components/dashboard/data-error";
 import { PageHeader, MetaPair } from "@/components/dashboard/page-header";
 import { PatientLink } from "@/components/dashboard/patient-cell";
@@ -6,6 +7,7 @@ import { Metric, MetricRow } from "@/components/dashboard/metric";
 import { StatusBadge } from "@/components/ui/badge";
 import { EmptyState, Panel, PanelHeader, Td, Th } from "@/components/ui/panel";
 import { PaymentActions } from "@/components/dashboard/payment-actions";
+import { Receipt } from "@/components/ui/icons";
 import { formatDateTime, formatMoney } from "@/lib/format";
 import { getSession } from "@/lib/session";
 import { serverApiFetch } from "@/lib/api-server";
@@ -75,6 +77,30 @@ export default async function PaymentsPage() {
           </div>
         }
       />
+
+      {/* Cross-Module Financial Interconnectivity Banner */}
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 rounded-xl border border-brand/20 bg-brand/5 p-4">
+        <div className="flex items-center gap-3">
+          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand text-white">
+            <Receipt className="h-5 w-5" />
+          </div>
+          <div>
+            <h4 className="text-xs font-semibold text-ink-primary">
+              Hospital Invoicing & Revenue Clearinghouse
+            </h4>
+            <p className="text-xs text-ink-soft">
+              Manage itemized patient bills, department unbilled queues, running inpatient accounts, and HMO claims.
+            </p>
+          </div>
+        </div>
+        <Link
+          href="/dashboard/billing"
+          className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-brand px-3 py-1.5 text-xs font-medium text-white shadow-sm hover:opacity-90 transition-opacity"
+        >
+          Open Billing & Revenue &rarr;
+        </Link>
+      </div>
+
       <MetricRow>
         <Metric
           label="Recorded payments"

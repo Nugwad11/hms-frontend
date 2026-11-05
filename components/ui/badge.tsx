@@ -59,6 +59,9 @@ const STATUS_TONES: Record<string, Tone> = {
 
   /* claims */
   Paid: "success",
+  Unpaid: "warn",
+  Partial: "warn",
+  Voided: "danger",
 
   /* clinical tasks + MAR */
   Due: "warn",

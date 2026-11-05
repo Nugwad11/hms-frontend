@@ -8,6 +8,7 @@ import {
   FileSpreadsheet,
   FileText,
   Flask,
+  Layers,
   LayoutDashboard,
   ListChecks,
   Package,
@@ -113,9 +114,10 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     label: "Financial",
     items: [
-      { label: "Accounting", href: "/dashboard/accounting", icon: FileSpreadsheet, permissions: ["billing:read"] },
-      { label: "Fees", href: "/dashboard/fees", icon: Receipt, permissions: ["billing:read"] },
+      { label: "Billing & Revenue", href: "/dashboard/billing", icon: Receipt, permissions: ["billing:read"] },
       { label: "Payments", href: "/dashboard/payments", icon: Activity, permissions: ["billing:read"] },
+      { label: "Tariff & Fees", href: "/dashboard/fees", icon: Layers, permissions: ["billing:read"] },
+      { label: "Accounting", href: "/dashboard/accounting", icon: FileSpreadsheet, permissions: ["billing:read"] },
     ],
   },
   {
