@@ -23,7 +23,7 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
         </main>
 
         <footer className="flex flex-wrap items-center justify-between gap-3 text-[0.75rem] text-ink-faint">
-          <p>© {new Date().getFullYear()} Meridian Health Systems</p>
+          <p>© {new Date().getFullYear()} Arida EMR. All rights reserved.</p>
           <div className="flex gap-4">
             <Link href="#" className="transition-colors hover:text-ink">
               Privacy

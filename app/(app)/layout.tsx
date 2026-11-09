@@ -14,9 +14,9 @@ import type { SessionProfile } from "@/lib/session-types";
 export const metadata: Metadata = {
   title: {
     default: "Workspace",
-    template: "%s · Meridian",
+    template: "%s · Arida EMR",
   },
-  description: "Clinical and administrative workspace for Meridian General Hospital.",
+  description: "Clinical and administrative workspace for Arida EMR.",
   // An authenticated workspace should not be indexed; the marketing site is.
   robots: { index: false, follow: false },
 };

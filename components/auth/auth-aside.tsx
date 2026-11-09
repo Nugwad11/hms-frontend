@@ -36,7 +36,7 @@ export function AuthAside() {
       <div className="relative flex h-full flex-col justify-between p-12 xl:p-14">
         <div>
           <p className="text-[0.6875rem] font-medium tracking-[0.12em] text-brand-600 uppercase">
-            Meridian
+            Arida EMR
           </p>
           <h2 className="mt-6 max-w-sm text-pretty text-[1.75rem] leading-[1.25] font-semibold tracking-[-0.02em] text-ink xl:text-3xl">
             Less charting. More caring.

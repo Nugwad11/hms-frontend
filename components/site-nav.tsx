@@ -30,7 +30,7 @@ export function SiteNav() {
           <Link href="/login" className={buttonClasses("ghost", "sm")}>
             Log in
           </Link>
-          <Link href="/signup" className={buttonClasses("primary", "sm")}>
+          <Link href="/onboard" className={buttonClasses("primary", "sm")}>
             Get started
           </Link>
         </div>

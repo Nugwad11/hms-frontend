@@ -169,13 +169,13 @@ export default function Home() {
               </h1>
 
               <p className="mx-auto mt-6 max-w-xl text-pretty text-lg leading-8 text-ink-soft">
-                Meridian brings patients, clinicians, scheduling, labs, billing and reporting
+                Arida EMR brings patients, clinicians, scheduling, labs, billing and reporting
                 into a single secure workspace — so care teams spend less time on admin and
                 more time on care.
               </p>
 
               <div className="mt-9 flex flex-col items-center justify-center gap-3 sm:flex-row">
-                <Link href="/signup" className={buttonClasses("primary", "lg")}>
+                <Link href="/onboard" className={buttonClasses("primary", "lg")}>
                   Get started free
                   <ArrowRight className="size-[18px]" />
                 </Link>
@@ -424,7 +424,7 @@ export default function Home() {
                 handles migration and training.
               </p>
               <div className="mt-9 flex flex-col items-center justify-center gap-3 sm:flex-row">
-                <Link href="/signup" className={buttonClasses("inverse", "lg")}>
+                <Link href="/onboard" className={buttonClasses("inverse", "lg")}>
                   Get started free
                   <ArrowRight className="size-[18px]" />
                 </Link>
