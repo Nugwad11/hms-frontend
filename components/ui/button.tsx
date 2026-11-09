@@ -47,7 +47,7 @@ export function Logo({
   return (
     <Link
       href="/"
-      aria-label="Meridian home"
+      aria-label="Arida EMR home"
       className={`group inline-flex items-center gap-2.5 ${className ?? ""}`}
     >
       <span className="relative grid size-8 shrink-0 place-items-center overflow-hidden rounded-[0.6rem] bg-ink text-canvas transition-colors group-hover:bg-brand-700">
@@ -65,7 +65,7 @@ export function Logo({
       </span>
       {!markOnly && (
         <span className="text-[0.9375rem] font-semibold tracking-[-0.01em] text-ink">
-          Meridian
+          Arida EMR
         </span>
       )}
     </Link>

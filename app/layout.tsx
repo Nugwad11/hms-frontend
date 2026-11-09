@@ -13,13 +13,13 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://meridian.health"),
+  metadataBase: new URL("https://aridaemr.health"),
   title: {
-    default: "Meridian — Hospital management, on one calm system",
-    template: "%s · Meridian",
+    default: "Arida EMR — Hospital management, on one calm system",
+    template: "%s · Arida EMR",
   },
   description:
-    "Meridian unifies patients, clinicians, scheduling, labs, billing and reporting in one secure workspace built for modern hospitals.",
+    "Arida EMR unifies patients, clinicians, scheduling, labs, billing and reporting in one secure workspace built for modern hospitals.",
   keywords: [
     "hospital management system",
     "HMS software",
@@ -28,15 +28,15 @@ export const metadata: Metadata = {
     "patient scheduling",
   ],
   openGraph: {
-    title: "Meridian — Hospital management, on one calm system",
+    title: "Arida EMR — Hospital management, on one calm system",
     description:
       "One secure workspace for patients, clinicians, scheduling, labs, billing and reporting.",
     type: "website",
-    siteName: "Meridian",
+    siteName: "Arida EMR",
   },
   twitter: {
     card: "summary_large_image",
-    title: "Meridian — Hospital management, on one calm system",
+    title: "Arida EMR — Hospital management, on one calm system",
     description:
       "One secure workspace for patients, clinicians, scheduling, labs, billing and reporting.",
   },

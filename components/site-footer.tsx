@@ -24,7 +24,7 @@ const columns = [
     title: "Company",
     links: [
       { href: "#faq", label: "FAQ" },
-      { href: "/signup", label: "Get started" },
+      { href: "/onboard", label: "Get started" },
       { href: "#security", label: "Security" },
       { href: "#", label: "Contact" },
     ],
@@ -64,7 +64,7 @@ export function SiteFooter() {
         </div>
 
         <div className="mt-12 flex flex-col gap-4 border-t border-line pt-6 text-[0.8125rem] text-ink-faint sm:flex-row sm:items-center sm:justify-between">
-          <p>© {new Date().getFullYear()} Meridian Health Systems. All rights reserved.</p>
+          <p>© {new Date().getFullYear()} Arida EMR. All rights reserved.</p>
           <div className="flex gap-5">
             <Link href="#" className="transition-colors hover:text-ink">
               Privacy
