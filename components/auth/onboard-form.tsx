@@ -156,9 +156,10 @@ export function OnboardForm() {
         body: JSON.stringify(payload),
       });
 
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        throw new Error(data.error?.message || "Failed to initialize hospital workspace.");
+        const errorDetail = data.detail || data.error?.message || data.title || "Failed to initialize hospital workspace.";
+        throw new Error(errorDetail);
       }
 
       // Success! Session cookies are set; redirect straight to dashboard
